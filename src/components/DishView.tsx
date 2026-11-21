@@ -12,16 +12,10 @@ import {
 
 interface DishViewProps {
   dishes: DateVibeItem[];
-  onSelectDish: (dish: DateVibeItem) => void;
-  onAddNewDish: () => void;
-  onNavigateToYear: (dateStr?: string) => void;
-  onNavigateToPlace: (cityName?: string) => void;
 }
 
 export const DishView: React.FC<DishViewProps> = ({
   dishes,
-  onSelectDish,
-  onAddNewDish,
 }) => {
   const [filterType, setFilterType] = useState<string>('all'); // 'all', 'cook', 'nocook'
   const [flippedIds, setFlippedIds] = useState<Set<string>>(new Set());

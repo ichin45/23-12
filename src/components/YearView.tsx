@@ -22,7 +22,6 @@ interface YearViewProps {
   dishes: DateVibeItem[];
   onSelectDish: (dish: DateVibeItem) => void;
   onAddNewAtDate: (dateStr: string) => void;
-  onNavigateToDish: () => void;
 }
 
 const MONTH_NAMES = [
@@ -639,16 +638,18 @@ export const YearView: React.FC<YearViewProps> = ({
       <div className="space-y-4 sm:space-y-5">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-white/10">
-          <div className="flex items-center gap-3.5">
-            <VibeGlyph
-              mood={selectedCombo.mood}
-              life={selectedCombo.life}
-              isCooked={true}
-              color={selectedCombo.color}
-              size="lg"
-            />
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-bold text-white tracking-tight">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-9 h-9 flex items-center justify-center shrink-0">
+              <VibeGlyph
+                mood={selectedCombo.mood}
+                life={selectedCombo.life}
+                isCooked={true}
+                color={selectedCombo.color}
+                size="lg"
+              />
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <h2 className="text-lg font-bold text-white tracking-tight truncate">
                 {selectedCombo.label}
               </h2>
               <p className="text-xs text-[#888888] font-mono tabular-nums">
@@ -670,9 +671,9 @@ export const YearView: React.FC<YearViewProps> = ({
         </div>
 
         {/* Explanation Breakdown: Mood, Life, Cook, No Cook in unified 2x2 grid */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 text-xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-5 flex items-center justify-center shrink-0">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+          <div className="flex items-center gap-2.5 min-w-0 h-5">
+            <span className="w-5 h-5 flex items-center justify-center shrink-0">
               <VibeGlyph
                 mood={selectedCombo.mood}
                 life={selectedCombo.life}
@@ -686,8 +687,8 @@ export const YearView: React.FC<YearViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-5 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 h-5">
+            <span className="w-5 h-5 flex items-center justify-center shrink-0">
               <VibeGlyph
                 mood={selectedCombo.mood}
                 life={selectedCombo.life}
@@ -701,8 +702,8 @@ export const YearView: React.FC<YearViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-5 flex items-center justify-center shrink-0 opacity-50">
+          <div className="flex items-center gap-2.5 min-w-0 h-5">
+            <span className="w-5 h-5 flex items-center justify-center shrink-0 opacity-50">
               <VibeGlyph
                 mood={selectedCombo.mood}
                 life={selectedCombo.life}
@@ -711,13 +712,13 @@ export const YearView: React.FC<YearViewProps> = ({
                 size="sm"
               />
             </span>
-            <span className="font-semibold text-white font-mono tabular-nums truncate">
+            <span className="font-semibold text-white tabular-nums truncate">
               Cook: {cookedCount}
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-5 flex items-center justify-center shrink-0 opacity-50">
+          <div className="flex items-center gap-2.5 min-w-0 h-5">
+            <span className="w-5 h-5 flex items-center justify-center shrink-0 opacity-50">
               <VibeGlyph
                 mood={selectedCombo.mood}
                 life={selectedCombo.life}
@@ -726,7 +727,7 @@ export const YearView: React.FC<YearViewProps> = ({
                 size="sm"
               />
             </span>
-            <span className="font-semibold text-white font-mono tabular-nums truncate">
+            <span className="font-semibold text-white tabular-nums truncate">
               No Cook: {noCookCount}
             </span>
           </div>

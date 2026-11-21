@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Instagram, Calendar, MapPin, Globe, Upload, Trash2, ExternalLink, Check, Music, Play, Pause } from 'lucide-react';
 import { DateVibeItem, MoodType, LifeStateType } from '../types';
-import { getDishNumberByDate } from '../utils/dishNumber';
 import { playInPageAudio, toggleInPageAudio, subscribeAudioState } from '../utils/audioPlayer';
 
 interface DishDetailModalProps {
@@ -388,36 +387,63 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                 </div>
 
                 {/* 4. Music Preview Item (In-page playback, no external link) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (dish.youtubeUrl && dish.youtubeUrl.trim()) {
-                      toggleInPageAudio(dish.id, dish.youtubeUrl, (activeId) =>
-                        setPlayingAudioId(activeId)
-                      );
-                    }
-                  }}
-                  className="p-3.5 rounded-xl bg-[#161616] border border-[#262626] hover:border-white transition-colors cursor-pointer group flex flex-col justify-between text-left"
-                  title={playingAudioId === dish.id ? 'Pause music' : 'Play music'}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Music className="w-3.5 h-3.5 text-white" />
-                    <span className="text-[10px] text-[#777777] uppercase font-mono tracking-wider">
-                      Music
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 w-full">
-                    <span className="text-xs text-white font-medium truncate" title={dish.songTitle || 'Midnight Melody'}>
-                      {dish.songTitle || 'Midnight Melody'}
-                    </span>
-                    {Boolean(dish.youtubeUrl && dish.youtubeUrl.trim()) &&
-                      (playingAudioId === dish.id ? (
-                        <Pause fill="currentColor" className="w-3.5 h-3.5 text-white shrink-0" />
-                      ) : (
-                        <Play fill="currentColor" className="w-3.5 h-3.5 text-[#aaaaaa] group-hover:text-white shrink-0" />
-                      ))}
-                  </div>
-                </button>
+                {(() => {
+                  const trimmedYoutubeUrl = dish.youtubeUrl?.trim() || '';
+                  const hasMusicLink = Boolean(
+                    trimmedYoutubeUrl &&
+                      trimmedYoutubeUrl !== 'https://www.youtube.com' &&
+                      trimmedYoutubeUrl !== 'https://www.youtube.com/' &&
+                      trimmedYoutubeUrl !== 'https://youtube.com' &&
+                      trimmedYoutubeUrl !== 'https://youtube.com/'
+                  );
+                  return (
+                    <button
+                      type="button"
+                      disabled={!hasMusicLink}
+                      onClick={() => {
+                        if (hasMusicLink) {
+                          toggleInPageAudio(dish.id, dish.youtubeUrl, (activeId) =>
+                            setPlayingAudioId(activeId)
+                          );
+                        }
+                      }}
+                      className={`p-3.5 rounded-xl bg-[#161616] border border-[#262626] transition-colors flex flex-col justify-between text-left ${
+                        hasMusicLink
+                          ? 'hover:border-white cursor-pointer group'
+                          : 'cursor-default'
+                      }`}
+                      title={
+                        hasMusicLink
+                          ? playingAudioId === dish.id
+                            ? 'Pause music'
+                            : 'Play music'
+                          : undefined
+                      }
+                    >
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <Music className="w-3.5 h-3.5 text-white" />
+                        <span className="text-[10px] text-[#777777] uppercase font-mono tracking-wider">
+                          Music
+                        </span>
+                      </div>
+                      {hasMusicLink && (
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <span
+                            className="text-xs text-white font-medium truncate"
+                            title={dish.songTitle || 'Midnight Melody'}
+                          >
+                            {dish.songTitle || 'Midnight Melody'}
+                          </span>
+                          {playingAudioId === dish.id ? (
+                            <Pause fill="currentColor" className="w-3.5 h-3.5 text-white shrink-0" />
+                          ) : (
+                            <Play fill="currentColor" className="w-3.5 h-3.5 text-[#aaaaaa] group-hover:text-white shrink-0" />
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           ) : (
@@ -542,7 +568,7 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                     type="text"
                     value={cityName}
                     onChange={(e) => setCityName(e.target.value)}
-                    placeholder="Hsinchu, Tokyo, Taipei, Paris..."
+                    placeholder="Hsinchu, Pingtung, Barcelona..."
                     className="w-full px-3.5 py-2 rounded-lg bg-[#0a0a0a] border border-[#262626] text-xs text-white focus:outline-none focus:border-white"
                   />
                 </div>
@@ -556,7 +582,7 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                     value={cooked ? locationName : ''}
                     disabled={!cooked}
                     onChange={(e) => setLocationName(e.target.value)}
-                    placeholder={cooked ? "IAA, NYCU Corner, Shinjuku Loft..." : "No Cook"}
+                    placeholder={cooked ? "IAA, NYCU..." : "No Cook"}
                     className={`w-full px-3.5 py-2 rounded-lg bg-[#0a0a0a] border border-[#262626] text-xs text-white focus:outline-none focus:border-white transition-opacity ${
                       !cooked ? 'opacity-40 cursor-not-allowed' : ''
                     }`}

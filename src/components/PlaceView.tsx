@@ -1,23 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Compass,
-  ArrowUpRight,
-  BookOpen,
-  UtensilsCrossed,
-  Instagram,
-  X,
-} from 'lucide-react';
+import { Compass, Instagram, X } from 'lucide-react';
 import { SolidPlacePinIcon } from './Icons';
 import { DateVibeItem, MoodType } from '../types';
-import { toggleInPageAudio, fadeAndStopAudio, subscribeAudioState } from '../utils/audioPlayer';
+import { fadeAndStopAudio } from '../utils/audioPlayer';
 
 interface PlaceViewProps {
   dishes: DateVibeItem[];
-  onSelectDish: (dish: DateVibeItem) => void;
   selectedCityName?: string;
   selectedCookedAt?: string;
-  onNavigateToDish: () => void;
 }
 
 // 12-point explosive starburst for Busy life state with outer shockwave waveform outline
@@ -88,9 +79,6 @@ interface CookedAtLocationNode {
 
 interface CityTemplate {
   country: string;
-  period: string;
-  lineName: string;
-  proseTitle: string;
   proseParagraphs: string[];
   latCoord: string;
   lonCoord: string;
@@ -100,124 +88,32 @@ interface CityTemplate {
 const KNOWN_CITY_TEMPLATES: Record<string, CityTemplate> = {
   hsinchu: {
     country: 'Taiwan, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'HSINCHU, TAIWAN CULINARY TRACE',
-    proseTitle: 'Hsinchu Life',
     proseParagraphs: [
-      'Living in Hsinchu, discovering local produce and late-night markets.',
-      'Finding warmth in simple home-cooked meals after midnight.',
-      'A personal cartography of memories and flavors across the city.',
+      'It’s not just about meatballs, rice noodles, and TSMC (?)',
+      "outside of Taipei, Hsinchu is probably the city with the most character and everyday life.",
     ],
     latCoord: `24°48'13" N`,
     lonCoord: `120°58'07" E`,
     elevation: '40m',
   },
-  taipei: {
-    country: 'Taiwan, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'TAIPEI URBAN TRACE',
-    proseTitle: 'Taipei Life',
-    proseParagraphs: [
-      'Living in Taipei, wrapped in evening drizzle reflecting neon street signs against wet asphalt.',
-      'Walking home with fresh seasonal produce from neighborhood markets.',
-      'Watching steam rise into the night air from small home kitchens.',
-    ],
-    latCoord: `25°02'24" N`,
-    lonCoord: `121°31'55" E`,
-    elevation: '18m',
-  },
-  tokyo: {
-    country: 'Japan, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'TOKYO CULINARY CIRCUIT',
-    proseTitle: 'Tokyo Life',
-    proseParagraphs: [
-      'Living in Tokyo, experiencing a tranquil pulse and simmering broths after dark.',
-      'Taking the quiet train at dusk, returning to prepare hot bowls of nourishment.',
-      'Every station holds an ingredient, a memory, and a quiet midnight hour.',
-    ],
-    latCoord: `35°41'22" N`,
-    lonCoord: `139°41'30" E`,
-    elevation: '44m',
-  },
-  paris: {
-    country: 'France, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'PARIS SEINE BASIN TRACE',
-    proseTitle: 'Paris Life',
-    proseParagraphs: [
-      'Living in Paris, hearing clock chimes through cool windowpanes in late evening.',
-      'Cooking pot-au-feu with rustic root vegetables tied with kitchen twine.',
-      'Taking time to let humble ingredients reveal their quiet warmth.',
-    ],
-    latCoord: `48°51'24" N`,
-    lonCoord: `2°21'07" E`,
-    elevation: '35m',
-  },
   barcelona: {
     country: 'Spain, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'BARCELONA MEDITERRANEAN TRACE',
-    proseTitle: 'Barcelona Life',
     proseParagraphs: [
-      'Living in Barcelona, wandering along sunlit markets filled with olive oil, paprika, and seafood.',
-      'Evenings lingering over bubbling pans of saffron rice and grilled peppers.',
-      'A warm coastal rhythm woven into every shared midnight dinner.',
+      'Hola! Barcelona!',
+      'My first time visiting the European continent for the 2026 SIGCHI Conference.',
+      'What an incredible place this is! Everything feels so wonderful here — and how can paella be THIS delicious!',
     ],
     latCoord: `41°23'20" N`,
     lonCoord: `2°10'33" E`,
     elevation: '12m',
   },
-  kyoto: {
-    country: 'Japan, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'KYOTO RIVER TRANSIT LINE',
-    proseTitle: 'Kyoto Life',
-    proseParagraphs: [
-      'Living in Kyoto, walking along the Kamogawa riverbank under dusk lanterns.',
-      'Simmering seasonal vegetables in quiet residential neighborhoods.',
-      'A delicate serenity that gently fills the kitchen as midnight approaches.',
-    ],
-    latCoord: `35°00'42" N`,
-    lonCoord: `135°46'05" E`,
-    elevation: '54m',
-  },
-  london: {
-    country: 'UK, Worldwide',
-    period: '2026 — 2027',
-    lineName: 'LONDON METROPOLITAN TRACE',
-    proseTitle: 'London Life',
-    proseParagraphs: [
-      'Living in London, walking through autumnal rain along quiet Victorian terraces.',
-      'Gathering hearty herbs and root vegetables to simmer after long tube commutes.',
-      'A comforting hearth glowing quietly amidst the London fog.',
-    ],
-    latCoord: `51°30'26" N`,
-    lonCoord: `0°07'39" W`,
-    elevation: '15m',
-  },
 };
 
 const KNOWN_SPOT_COORDS: Record<string, { x: number; y: number }> = {
   iaa: { x: 30, y: 36 },
-  'nycu iaa': { x: 30, y: 36 },
-  'iaa lab': { x: 30, y: 36 },
-  'iaa studio': { x: 30, y: 36 },
-  'nycu corner': { x: 66, y: 32 },
-  'nycu lab dorm': { x: 40, y: 66 },
-  'lab dorm': { x: 40, y: 66 },
   nycu: { x: 70, y: 38 },
-  'zhongshan studio': { x: 55, y: 64 },
-  'daan studio': { x: 44, y: 38 },
-  'shinjuku loft': { x: 58, y: 42 },
-  'barcelona kitchen': { x: 52, y: 45 },
-  'barcelona, spain': { x: 52, y: 45 },
-  barcelona: { x: 52, y: 45 },
-  'marais attic': { x: 48, y: 38 },
-  'kamogawa riverbank': { x: 64, y: 52 },
+  'carrer de llull, 465': { x: 52, y: 45 },
 };
-
-
 
 const getMoodColor = (mood?: MoodType) => {
   switch (mood) {
@@ -232,150 +128,53 @@ const getMoodColor = (mood?: MoodType) => {
   }
 };
 
-// Mood + Life indicator with the EXACT same icons & styling as YearView
-const YearVibeIcon: React.FC<{
-  mood?: MoodType;
-  lifeState?: string;
-  isCooked?: boolean;
-  size?: number;
-}> = ({ mood = 'happy', lifeState = 'moderate', isCooked = true, size = 18 }) => {
-  const color = getMoodColor(mood);
-  if (lifeState === 'busy') {
-    return (
-      <ExplosiveBurstIcon color={color} isCooked={isCooked} size={size + 6} />
-    );
-  }
-  if (lifeState === 'free') {
-    return (
-      <span
-        className="rounded-full inline-block shrink-0"
-        style={{
-          width: Math.round(size * 0.55),
-          height: Math.round(size * 0.55),
-          backgroundColor: isCooked ? color : 'transparent',
-          border: isCooked ? 'none' : `1.5px solid ${color}`,
-          boxShadow: isCooked ? `0 0 6px ${color}66` : 'none',
-        }}
-        title={`Mood: ${mood} · Life: Free · ${isCooked ? 'Cooked' : 'No Cook'}`}
-      />
-    );
-  }
-  // default moderate: medium circle
-  return (
-    <span
-      className="rounded-full inline-block shrink-0"
-      style={{
-        width: Math.round(size * 0.85),
-        height: Math.round(size * 0.85),
-        backgroundColor: isCooked ? color : 'transparent',
-        border: isCooked ? 'none' : `2px solid ${color}`,
-        boxShadow: isCooked ? `0 0 8px ${color}66` : 'none',
-      }}
-      title={`Mood: ${mood} · Life: Moderate · ${isCooked ? 'Cooked' : 'No Cook'}`}
-    />
-  );
-};
-
-export const getSpotIntro = (spotName: string, cityName: string): string => {
+const getSpotStoryParagraphs = (spotName: string): string[] => {
   const s = spotName.toLowerCase();
-  if (s.includes('iaa')) {
-    return 'Living around IAA (Institute of Applied Arts). Late-night design experiments, quiet kitchen moments between critique cycles, and midnight warmth.';
+  if (s.includes('iaa') || s.includes('nycu')) {
+    return [
+      'An IAA resident ghost, only appearing after dark. Has a habit of spontaneously cooking in the middle of the night.',
+      'Most famous for cooking for the dean and their advisor, which somehow turned into a full-on dinner gathering for ten.',
+    ];
   }
-  if (s.includes('nycu')) {
-    return 'Living around NYCU campus. Midnight cooking after lab sessions, simmering one-pot dishes in quiet midnight air, and late-night reflections.';
+  if (s.includes('carrer')) {
+    return [
+      'Barcelona cozy home — is this the Spanish version of Guomao Community? Or maybe the Minsheng Community of Spain?',
+      'I almost forgot I was in Spain for a second ^ ^ ...',
+    ];
   }
-  if (s.includes('dorm') || s.includes('lab')) {
-    return 'Dormitory studio kitchen. Simple ingredients, steaming pots, and moments of calm amidst research days.';
-  }
-  if (s.includes('zhongshan') || s.includes('daan')) {
-    return 'Neighborhood studio kitchen. Morning strolls to the market, evening aromas drifting through balcony doors.';
-  }
-  if (s.includes('loft') || s.includes('shinjuku')) {
-    return 'Tokyo loft living. Quiet train rides home at dusk, heating up seasonal ingredients after dark.';
-  }
-  if (s.includes('barcelona')) {
-    return 'Mediterranean home cooking. Sun-ripened olive oil, garlic, and fresh seaside vegetables in late evenings.';
-  }
-  if (s.includes('paris') || s.includes('marais')) {
-    return 'Parisian attic kitchen. Autumnal produce from local markets, simple rustic warmth beside rain-streaked windows.';
-  }
-  if (s.includes('kyoto') || s.includes('kamogawa')) {
-    return 'Riverside living in Kyoto. Simmering seasonal dashi, dusk lanterns glowing quietly along residential streets.';
-  }
-  return `Living around ${spotName} in ${cityName}. A quiet personal hearth, simple comforting flavors, and midnight reflections.`;
+  return [];
 };
 
-// Intelligently extract the Cooked At place and region from a dish
+// Extract the Lived In city/country and Cooked At place from a dish
 export function parseCookedPlace(dish: DateVibeItem) {
   const cookedAt = (dish.city?.location || '').trim();
   const livedIn = (dish.city?.name || '').trim();
   const rawCountry = (dish.city?.country || '').trim();
 
-  // Helper to detect country from string
   const detectCountry = (str: string, fallback?: string): string => {
     const s = str.toLowerCase();
-    if (s.includes('spain') || s.includes('barcelona') || s.includes('madrid')) return 'Spain';
-    if (s.includes('japan') || s.includes('tokyo') || s.includes('kyoto') || s.includes('osaka')) return 'Japan';
-    if (s.includes('france') || s.includes('paris')) return 'France';
-    if (s.includes('uk') || s.includes('united kingdom') || s.includes('london')) return 'UK';
-    if (s.includes('usa') || s.includes('united states') || s.includes('new york') || s.includes('san francisco')) return 'USA';
-    if (s.includes('brazil') || s.includes('sao paulo')) return 'Brazil';
-    if (s.includes('new zealand') || s.includes('auckland')) return 'New Zealand';
-    if (s.includes('australia') || s.includes('sydney')) return 'Australia';
-    if (s.includes('south africa') || s.includes('cape town')) return 'South Africa';
-    if (s.includes('china') || s.includes('shanghai')) return 'China';
-    if (s.includes('germany') || s.includes('berlin')) return 'Germany';
-    if (s.includes('norway') || s.includes('oslo')) return 'Norway';
-    if (s.includes('denmark') || s.includes('copenhagen')) return 'Denmark';
-    if (s.includes('sweden') || s.includes('stockholm')) return 'Sweden';
-    if (s.includes('finland') || s.includes('helsinki')) return 'Finland';
-    if (s.includes('taiwan') || s.includes('hsinchu') || s.includes('taipei') || s.includes('tainan')) return 'Taiwan';
+    if (s.includes('spain') || s.includes('barcelona')) return 'Spain';
+    if (
+      s.includes('taiwan') ||
+      s.includes('hsinchu') ||
+      s.includes('pingtung') ||
+      s.includes('keelung')
+    ) {
+      return 'Taiwan';
+    }
     return fallback || 'Worldwide';
   };
 
-  // Helper to extract known city
-  const detectCity = (str: string): string | null => {
-    const s = str.toLowerCase();
-    if (s.includes('barcelona')) return 'Barcelona';
-    if (s.includes('madrid')) return 'Madrid';
-    if (s.includes('tokyo')) return 'Tokyo';
-    if (s.includes('kyoto')) return 'Kyoto';
-    if (s.includes('paris')) return 'Paris';
-    if (s.includes('london')) return 'London';
-    if (s.includes('new york')) return 'New York';
-    if (s.includes('san francisco')) return 'San Francisco';
-    if (s.includes('sao paulo')) return 'Sao Paulo';
-    if (s.includes('auckland')) return 'Auckland';
-    if (s.includes('sydney')) return 'Sydney';
-    if (s.includes('cape town')) return 'Cape Town';
-    if (s.includes('shanghai')) return 'Shanghai';
-    if (s.includes('berlin')) return 'Berlin';
-    if (s.includes('oslo')) return 'Oslo';
-    if (s.includes('copenhagen')) return 'Copenhagen';
-    if (s.includes('stockholm')) return 'Stockholm';
-    if (s.includes('helsinki')) return 'Helsinki';
-    if (s.includes('taipei')) return 'Taipei';
-    if (s.includes('hsinchu')) return 'Hsinchu';
-    if (s.includes('tainan')) return 'Tainan';
-    return null;
-  };
-
-  // City is derived strictly from "Lived In" (d.city?.name)
-  const resolvedCity = detectCity(livedIn) || livedIn || detectCity(cookedAt) || 'Hsinchu';
+  const resolvedCity = livedIn || 'Hsinchu';
   const resolvedCountry = detectCountry(resolvedCity, rawCountry);
 
-  // Spot name is Cooked At location.
-  // Distinct galaxy rule: IAA must NEVER be combined with NYCU or be in the same circle.
+  // Distinct galaxy rule: keep IAA and NYCU separated
   let spotName = cookedAt || `${resolvedCity} Kitchen`;
   const lowerSpot = spotName.toLowerCase();
-  if (lowerSpot === 'iaa' || lowerSpot.includes('iaa')) {
+  if (lowerSpot.includes('iaa')) {
     spotName = 'IAA';
-  } else if (lowerSpot.includes('corner')) {
-    spotName = 'NYCU Corner';
-  } else if (lowerSpot === 'nycu' || (lowerSpot.includes('nycu') && !lowerSpot.includes('lab') && !lowerSpot.includes('dorm'))) {
+  } else if (lowerSpot.includes('nycu')) {
     spotName = 'NYCU';
-  } else if (lowerSpot.includes('lab') || lowerSpot.includes('dorm')) {
-    spotName = 'NYCU Lab Dorm';
   }
 
   return {
@@ -389,7 +188,6 @@ export function parseCookedPlace(dish: DateVibeItem) {
 
 export const PlaceView: React.FC<PlaceViewProps> = ({
   dishes,
-  onSelectDish,
   selectedCityName,
   selectedCookedAt,
 }) => {
@@ -500,9 +298,6 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
 
   const cityTemplate: CityTemplate = KNOWN_CITY_TEMPLATES[cityKey] || {
     country: `${currentCitySummary?.country || 'Worldwide'}, Worldwide`,
-    period: '2026 — 2027',
-    lineName: `${currentCityName.toUpperCase()} CULINARY TRACE`,
-    proseTitle: `${currentCityName} Life`,
     proseParagraphs: [
       `Living in ${currentCityName}, discovering local produce and late-night markets.`,
       `Finding warmth in simple home-cooked meals after midnight.`,
@@ -564,14 +359,10 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
       const lookupKey = locKey.toLowerCase().replace(/\s+/g, ' ');
       let coords: { x: number; y: number } | undefined;
 
-      // Strict Rule: IAA is always its own distinct galaxy coordinate, completely separated from NYCU
-      if (lookupKey === 'iaa' || lookupKey.includes('iaa')) {
+      // Distinct galaxy rule: IAA and NYCU stay separated
+      if (lookupKey.includes('iaa')) {
         coords = KNOWN_SPOT_COORDS['iaa'];
-      } else if (lookupKey.includes('corner')) {
-        coords = KNOWN_SPOT_COORDS['nycu corner'];
-      } else if (lookupKey.includes('lab') || lookupKey.includes('dorm')) {
-        coords = KNOWN_SPOT_COORDS['nycu lab dorm'];
-      } else if (lookupKey === 'nycu' || (lookupKey.includes('nycu') && !lookupKey.includes('iaa'))) {
+      } else if (lookupKey.includes('nycu')) {
         coords = KNOWN_SPOT_COORDS['nycu'];
       } else if (KNOWN_SPOT_COORDS[lookupKey]) {
         coords = KNOWN_SPOT_COORDS[lookupKey];
@@ -625,8 +416,6 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(
     null
   );
-  const [previewDishIndex, setPreviewDishIndex] = useState<number>(0);
-  const touchStartXRef = useRef<number>(0);
 
   // Map Pan & Zoom states + Left Canvas measured dimensions
   const [mapZoom, setMapZoom] = useState<number>(1);
@@ -734,66 +523,15 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const [playingPlaceDishId, setPlayingPlaceDishId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const unsub = subscribeAudioState((id) => setPlayingPlaceDishId(id));
-    return unsub;
-  }, []);
-
-  const handleAudioIconClick = (e: React.MouseEvent, dishId: string, youtubeUrl?: string | null) => {
-    e.stopPropagation();
-    toggleInPageAudio(dishId, youtubeUrl, (activeId: string | null) => setPlayingPlaceDishId(activeId));
-  };
-
-  const handleMusicTextClick = (e: React.MouseEvent, youtubeUrl?: string | null) => {
-    e.stopPropagation();
-    const url = youtubeUrl || 'https://youtube.com';
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const AudioBarsIcon: React.FC<{ isPlaying?: boolean }> = ({ isPlaying }) => (
-    <span className="inline-flex items-end gap-0.5 h-3.5 w-3.5 px-0.5 shrink-0">
-      <span
-        className={`w-0.5 rounded-full bg-white ${
-          isPlaying ? 'animate-bounce h-3' : 'h-1.5'
-        }`}
-        style={{ animationDuration: '0.6s' }}
-      />
-      <span
-        className={`w-0.5 rounded-full bg-white ${
-          isPlaying ? 'animate-bounce h-3.5' : 'h-3'
-        }`}
-        style={{ animationDuration: '0.4s', animationDelay: '0.1s' }}
-      />
-      <span
-        className={`w-0.5 rounded-full bg-white ${
-          isPlaying ? 'animate-bounce h-2.5' : 'h-2'
-        }`}
-        style={{ animationDuration: '0.5s', animationDelay: '0.2s' }}
-      />
-    </span>
-  );
-
   useEffect(() => {
     setSelectedLocationId(null);
     setSelectedVariantKey(null);
-    setPreviewDishIndex(0);
   }, [currentCityName, placeTab]);
 
   const selectedNode = useMemo(() => {
     if (!selectedLocationId) return null;
     return locationNodes.find((n) => n.id === selectedLocationId) || null;
   }, [selectedLocationId, locationNodes]);
-
-  const selectedDish = useMemo(() => {
-    if (!selectedNode || selectedNode.dishes.length === 0) return null;
-    const safeIdx = Math.min(
-      Math.max(previewDishIndex, 0),
-      selectedNode.dishes.length - 1
-    );
-    return selectedNode.dishes[safeIdx];
-  }, [selectedNode, previewDishIndex]);
 
   // Filtered dishes for marquee: strictly matching clicked icon definition if selected
   const marqueeDishes = useMemo(() => {
@@ -1237,7 +975,6 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
                       e.stopPropagation();
                       setSelectedLocationId(node.id);
                       setSelectedVariantKey(null);
-                      setPreviewDishIndex(0);
                     }}
                     title={`Cooked At Galaxy: ${node.locationName} (${node.count} recorded)`}
                   >
@@ -1259,16 +996,25 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
                             const cx = (outerGalaxyDiameter + 60) / 2;
                             const cy = (outerGalaxyDiameter + 60) / 2;
                             const r = outerGalaxyDiameter / 2 + 14;
-                            const x1 = cx - r;
-                            const y1 = cy;
-                            const x2 = cx;
-                            const y2 = cy - r;
-                            return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+                            const estimatedLen = node.locationName.length * 9.5 + 24;
+                            const spanAngle = Math.min(
+                              Math.PI * 1.45,
+                              Math.max(Math.PI * 0.5, estimatedLen / r)
+                            );
+                            const centerAngle = (-3 * Math.PI) / 4;
+                            const startAngle = centerAngle - spanAngle / 2;
+                            const endAngle = centerAngle + spanAngle / 2;
+                            const x1 = cx + r * Math.cos(startAngle);
+                            const y1 = cy + r * Math.sin(startAngle);
+                            const x2 = cx + r * Math.cos(endAngle);
+                            const y2 = cy + r * Math.sin(endAngle);
+                            const largeArcFlag = spanAngle > Math.PI ? 1 : 0;
+                            return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 ${largeArcFlag} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
                           })()}
                           fill="none"
                         />
                       </defs>
-                      <text className="fill-white font-extrabold text-[11px] sm:text-xs tracking-widest uppercase font-sans drop-shadow-md">
+                      <text className="fill-white font-extrabold text-[10px] sm:text-xs tracking-widest uppercase font-sans drop-shadow-md">
                         <textPath
                           href={`#cooked-at-arc-${node.id}`}
                           startOffset="50%"
@@ -1323,12 +1069,6 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
                               e.stopPropagation();
                               setSelectedLocationId(node.id);
                               setSelectedVariantKey(variantKey);
-                              const dishIdx = node.dishes.findIndex(
-                                (d) =>
-                                  `${d.mood || 'happy'}-${d.lifeState || 'moderate'}-${d.cooked !== false}` ===
-                                  variantKey
-                              );
-                              setPreviewDishIndex(dishIdx !== -1 ? dishIdx : 0);
                             }}
                             title={`Filter dishes: ${vDish.mood || 'happy'} · ${vLifeState} (${v.count})`}
                           >
@@ -1437,7 +1177,9 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
                     </span>
                   )}
                 </p>
-                <p>{getSpotIntro(selectedNode.locationName, currentCityName)}</p>
+                {getSpotStoryParagraphs(selectedNode.locationName).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
               </div>
             ) : (
               <div className="space-y-2 text-xs sm:text-[13px] text-[#c0c4d6] leading-snug font-light">
@@ -1580,7 +1322,9 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
                     </span>
                   )}
                 </p>
-                <p>{getSpotIntro(selectedNode.locationName, currentCityName)}</p>
+                {getSpotStoryParagraphs(selectedNode.locationName).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
               </div>
 
               {/* Dish Marquee / Cards */}

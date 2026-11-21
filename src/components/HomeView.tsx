@@ -255,9 +255,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             <h2 className="text-5xl sm:text-7xl md:text-8xl font-bold tracking-tight text-white leading-none mb-1">
               Mine,
             </h2>
-            {/* Line 2: told in simmer__________ at night... */}
+            {/* Line 2: simmer__________, told through food, at night... */}
             <div className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white leading-tight">
-              told in simmer__________ at night...
+              simmer__________, told through food, at night...
             </div>
             {/* Line 3: 3 ways to wander through my memories. */}
             <p className="text-xs sm:text-sm text-[#888888] font-normal tracking-wide text-left pt-2">

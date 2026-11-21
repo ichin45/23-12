@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { DateVibeItem, ViewMode } from './types';
-import { INITIAL_DISHES } from './data/seedData';
 import { CustomCursor } from './components/CustomCursor';
 import { HomeView } from './components/HomeView';
 import { YearView } from './components/YearView';
@@ -135,7 +134,7 @@ export default function App() {
     setModalOpen(true);
   };
 
-  const handleNavigateToYear = (dateStr?: string) => {
+  const handleNavigateToYear = () => {
     setViewMode('year');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -158,11 +157,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleNavigateToDish = () => {
-    setViewMode('dish');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
     <div className="min-h-screen bg-[#080808] text-[#f5f5f5] flex flex-col font-sans selection:bg-[#262626] selection:text-white relative">
       {/* Subtle cursor interaction */}
@@ -171,20 +165,25 @@ export default function App() {
       {/* Header Navigation - Permanently FIXED above Year, Dish, Place, About */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-[#080808]/95 backdrop-blur-md border-b border-white/5 w-full">
         <div className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          {/* Left: Wordmark back to home or refresh if already on home */}
+          {/* Left: Brand mark back to home or refresh if already on home */}
           <button
             type="button"
             onClick={handleNavigateHome}
-            className="flex items-center group whitespace-nowrap shrink-0 text-left cursor-pointer"
+            className="flex items-center mt-0.5 group whitespace-nowrap shrink-0 text-left cursor-pointer"
             title="Home / Refresh"
+            aria-label="23:12 Home"
           >
-            <span className="text-xl font-bold tracking-tighter text-[#ffffff] leading-none transition-all duration-200">
-              23:12
+            <span className="relative block w-[66px] h-[34px] sm:w-[72px] sm:h-[36px] overflow-hidden mix-blend-lighten transition-opacity duration-200 group-hover:opacity-75">
+              <img
+                src="/assets/aistudio/2312_83351ffb.jpg"
+                alt="23:12"
+                className="absolute max-w-none w-[84px] h-[84px] -left-[15px] -top-[6px] sm:w-[92px] sm:h-[92px] sm:-left-[16px] sm:-top-[6px] block"
+              />
             </span>
           </button>
 
           {/* Center: Navigation Modes truly centered in viewport */}
-          <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3.5">
+          <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2.5 sm:gap-4">
             {/* YEAR */}
             <button
               type="button"
@@ -200,7 +199,7 @@ export default function App() {
               title="Year"
               aria-label="Year"
             >
-              <SolidCalendarIcon className="w-[18px] h-[18px]" />
+              <SolidCalendarIcon className="w-5 h-5" />
             </button>
 
             {/* DISH (Paella / Shallow Pot inspired) */}
@@ -218,7 +217,7 @@ export default function App() {
               title="Dish"
               aria-label="Dish"
             >
-              <SolidPaellaDishIcon className="w-[18px] h-[18px]" />
+              <SolidPaellaDishIcon className="w-5 h-5" />
             </button>
 
             {/* PLACE (Solid pin with hollow center circle) */}
@@ -237,7 +236,7 @@ export default function App() {
               title="Place"
               aria-label="Place"
             >
-              <SolidPlacePinIcon className="w-[18px] h-[18px]" />
+              <SolidPlacePinIcon className="w-5 h-5" />
             </button>
 
             {/* ABOUT (Heart) */}
@@ -255,12 +254,12 @@ export default function App() {
               title="About"
               aria-label="About"
             >
-              <SolidHeartIcon className="w-[18px] h-[18px]" />
+              <SolidHeartIcon className="w-5 h-5" />
             </button>
           </nav>
 
           {/* Right: Borderless & Backgroundless Export / Import Icons Only */}
-          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <button
               type="button"
               onClick={handleExportJson}
@@ -272,7 +271,7 @@ export default function App() {
                   : 'text-[#888888] hover:text-[#ffffff]'
               }`}
             >
-              <Download className="w-[18px] h-[18px]" />
+              <Download className="w-5 h-5" />
             </button>
             <button
               type="button"
@@ -293,7 +292,7 @@ export default function App() {
                     : 'text-[#888888] hover:text-[#ffffff]'
               }`}
             >
-              <Upload className="w-[18px] h-[18px]" />
+              <Upload className="w-5 h-5" />
             </button>
             <input
               ref={fileInputRef}
@@ -325,27 +324,16 @@ export default function App() {
             dishes={dishes}
             onSelectDish={handleSelectDish}
             onAddNewAtDate={(d) => handleAddNewDish(d)}
-            onNavigateToDish={handleNavigateToDish}
           />
         )}
 
-        {viewMode === 'dish' && (
-          <DishView
-            dishes={dishes}
-            onSelectDish={handleSelectDish}
-            onAddNewDish={() => handleAddNewDish()}
-            onNavigateToYear={handleNavigateToYear}
-            onNavigateToPlace={handleNavigateToPlace}
-          />
-        )}
+        {viewMode === 'dish' && <DishView dishes={dishes} />}
 
         {viewMode === 'place' && (
           <PlaceView
             dishes={dishes}
-            onSelectDish={handleSelectDish}
             selectedCityName={selectedCityName}
             selectedCookedAt={selectedCookedAt}
-            onNavigateToDish={handleNavigateToDish}
           />
         )}
 
