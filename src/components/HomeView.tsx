@@ -265,36 +265,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             </p>
           </div>
 
-          {/* 3 Icons: Larger, gentle idle floating animation, horizontally centered with text, unified subtitles */}
+          {/* 3 Icons: Dish, Place, Year */}
           <div className="flex flex-col space-y-8 pt-4 pb-12 w-full select-none">
-            {/* 1. YEAR */}
-            <div
-              onClick={() => {
-                onNavigate('year');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group flex items-center gap-5 sm:gap-6 cursor-pointer text-left"
-            >
-              {/* Larger Icon with idle float animation */}
-              <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center animate-float transition-transform duration-300 group-hover:scale-110">
-                <SolidCalendarIcon className="w-8 h-8 sm:w-9 sm:h-9 text-[#d4d4d8] group-hover:text-white transition-colors" />
-              </div>
-
-              {/* Explanatory text unified with YearView */}
-              <div className="flex flex-col items-start text-left space-y-0.5 opacity-0 group-hover:opacity-100 transition-all duration-300 ease-out -translate-x-1 group-hover:translate-x-0">
-                <span className="text-[10px] font-sans tracking-widest text-[#777777] uppercase">
-                  01 / TIME
-                </span>
-                <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
-                  Year.
-                </h3>
-                <p className="text-xs text-[#a1a1aa] leading-relaxed">
-                  An emotional map of the "TIME"!
-                </p>
-              </div>
-            </div>
-
-            {/* 2. DISH */}
+            {/* 1. DISH */}
             <div
               onClick={() => {
                 onNavigate('dish');
@@ -302,18 +275,15 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               }}
               className="group flex items-center gap-5 sm:gap-6 cursor-pointer text-left"
             >
-              {/* Larger Icon with staggered idle float animation */}
-              <div
-                className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center animate-float transition-transform duration-300 group-hover:scale-110"
-                style={{ animationDelay: '-2s' }}
-              >
+              {/* Larger Icon with idle float animation */}
+              <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center animate-float transition-transform duration-300 group-hover:scale-110">
                 <SolidPaellaDishIcon className="w-8 h-8 sm:w-9 sm:h-9 text-[#d4d4d8] group-hover:text-white transition-colors" />
               </div>
 
               {/* Explanatory text unified with DishView */}
               <div className="flex flex-col items-start text-left space-y-0.5 opacity-0 group-hover:opacity-100 transition-all duration-300 ease-out -translate-x-1 group-hover:translate-x-0">
                 <span className="text-[10px] font-sans tracking-widest text-[#777777] uppercase">
-                  02 / TASTE
+                  01 / TASTE
                 </span>
                 <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
                   Dish.
@@ -324,7 +294,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* 3. PLACE */}
+            {/* 2. PLACE */}
             <div
               onClick={() => {
                 onNavigate('place');
@@ -335,7 +305,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               {/* Larger Icon with staggered idle float animation */}
               <div
                 className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center animate-float transition-transform duration-300 group-hover:scale-110"
-                style={{ animationDelay: '-4s' }}
+                style={{ animationDelay: '-2s' }}
               >
                 <SolidPlacePinIcon className="w-8 h-8 sm:w-9 sm:h-9 text-[#d4d4d8] group-hover:text-white transition-colors" />
               </div>
@@ -343,13 +313,43 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
               {/* Explanatory text unified with PlaceView */}
               <div className="flex flex-col items-start text-left space-y-0.5 opacity-0 group-hover:opacity-100 transition-all duration-300 ease-out -translate-x-1 group-hover:translate-x-0">
                 <span className="text-[10px] font-sans tracking-widest text-[#777777] uppercase">
-                  03 / PLACE
+                  02 / PLACE
                 </span>
                 <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
                   Place.
                 </h3>
                 <p className="text-xs text-[#a1a1aa] leading-relaxed">
                   "WHERE" I've cooked at, and the lives I've lived in.
+                </p>
+              </div>
+            </div>
+
+            {/* 3. YEAR */}
+            <div
+              onClick={() => {
+                onNavigate('year');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="group flex items-center gap-5 sm:gap-6 cursor-pointer text-left"
+            >
+              {/* Larger Icon with staggered idle float animation */}
+              <div
+                className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center animate-float transition-transform duration-300 group-hover:scale-110"
+                style={{ animationDelay: '-4s' }}
+              >
+                <SolidCalendarIcon className="w-8 h-8 sm:w-9 sm:h-9 text-[#d4d4d8] group-hover:text-white transition-colors" />
+              </div>
+
+              {/* Explanatory text unified with YearView */}
+              <div className="flex flex-col items-start text-left space-y-0.5 opacity-0 group-hover:opacity-100 transition-all duration-300 ease-out -translate-x-1 group-hover:translate-x-0">
+                <span className="text-[10px] font-sans tracking-widest text-[#777777] uppercase">
+                  03 / TIME
+                </span>
+                <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
+                  Year.
+                </h3>
+                <p className="text-xs text-[#a1a1aa] leading-relaxed">
+                  An emotional map of the "TIME"!
                 </p>
               </div>
             </div>

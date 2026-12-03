@@ -239,77 +239,96 @@ export const DishView: React.FC<DishViewProps> = ({
                   )}
                 </div>
 
-                {/* BACK FACE: Clean layout, Music link only if present (disabled in All tab) */}
-                {!isAllView && (
-                  <div
-                    className="absolute inset-0 w-full h-full rounded-2xl p-6 sm:p-7 flex flex-col justify-between text-left shadow-2xl transition-colors select-none"
-                    style={{
-                      backfaceVisibility: 'hidden',
-                      WebkitBackfaceVisibility: 'hidden',
-                      transform: 'rotateY(180deg)',
-                      backgroundColor: isCooked ? moodColor : '#121212',
-                      border: isCooked ? 'none' : `3px solid ${moodColor}`,
-                      color: isSosoCooked ? '#111111' : '#ffffff',
-                    }}
-                  >
-                    {/* Top: No. with Date & Music underneath, all left-aligned */}
-                    <div className="flex flex-col items-start text-left w-full space-y-1.5">
-                      {/* No. */}
-                      {Boolean(item.dishNumber) && (
-                        <span className="font-sans text-4xl sm:text-5xl font-black tracking-tighter leading-none select-none">
-                          No. {item.dishNumber}
-                        </span>
+                {/* BACK FACE: Clean layout, Music link only if present (disabled in All tab); No Cook supports uploaded eating-out photo */}
+                {!isAllView && (() => {
+                  const hasNoCookBackPhoto = !isCooked && Boolean(item.image && item.image.trim());
+                  return (
+                    <div
+                      className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden p-6 sm:p-7 flex flex-col justify-between text-left shadow-2xl transition-colors select-none"
+                      style={{
+                        backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
+                        transform: 'rotateY(180deg)',
+                        backgroundColor: isCooked ? moodColor : '#121212',
+                        border: isCooked ? 'none' : `3px solid ${moodColor}`,
+                        color: isSosoCooked ? '#111111' : '#ffffff',
+                      }}
+                    >
+                      {/* Eating-out photo background for No Cook back face when uploaded */}
+                      {hasNoCookBackPhoto && (
+                        <>
+                          <img
+                            src={item.image}
+                            alt={item.title || 'Outside meal'}
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/80 pointer-events-none"
+                          />
+                        </>
                       )}
 
-                      {/* Date and Music underneath No., left-aligned */}
-                      <div className="flex flex-col items-start text-left space-y-1 pt-0.5">
-                        {/* Date */}
-                        <span className="font-sans text-xs sm:text-sm opacity-85 font-medium leading-none">
-                          {item.date}
-                        </span>
-
-                        {/* Music in-page play/pause if present (no external hyperlink) */}
-                        {Boolean(item.youtubeUrl && item.youtubeUrl.trim()) && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleAudioToggleClick(e, item.id, item.youtubeUrl)}
-                            className={`inline-flex items-center justify-start gap-2 text-xs pt-0.5 font-semibold transition-all cursor-pointer max-w-full ${
-                              isSosoCooked
-                                ? 'text-black/90 hover:text-black'
-                                : 'text-white/90 hover:text-white'
-                            }`}
-                            title={playingDishId === item.id ? 'Pause Music' : 'Play Music'}
-                          >
-                            <AudioBarsIcon
-                              isPlaying={playingDishId === item.id}
-                              isDarkText={isSosoCooked}
-                            />
-                            <span className="truncate max-w-[180px] sm:max-w-[210px]">
-                              {item.songTitle || 'Midnight Melody'}
-                            </span>
-                            {playingDishId === item.id ? (
-                              <Pause fill="currentColor" className="w-3 h-3 opacity-85 shrink-0" />
-                            ) : (
-                              <Play fill="currentColor" className="w-3 h-3 opacity-75 shrink-0" />
-                            )}
-                          </button>
+                      {/* Top: No. with Date & Music underneath, all left-aligned */}
+                      <div className="relative z-10 flex flex-col items-start text-left w-full space-y-1.5">
+                        {/* No. */}
+                        {Boolean(item.dishNumber) && (
+                          <span className="font-sans text-4xl sm:text-5xl font-black tracking-tighter leading-none select-none">
+                            No. {item.dishNumber}
+                          </span>
                         )}
+
+                        {/* Date and Music underneath No., left-aligned */}
+                        <div className="flex flex-col items-start text-left space-y-1 pt-0.5">
+                          {/* Date */}
+                          <span className="font-sans text-xs sm:text-sm opacity-85 font-medium leading-none">
+                            {item.date}
+                          </span>
+
+                          {/* Music in-page play/pause if present (no external hyperlink) */}
+                          {Boolean(item.youtubeUrl && item.youtubeUrl.trim()) && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleAudioToggleClick(e, item.id, item.youtubeUrl)}
+                              className={`inline-flex items-center justify-start gap-2 text-xs pt-0.5 font-semibold transition-all cursor-pointer max-w-full ${
+                                isSosoCooked
+                                  ? 'text-black/90 hover:text-black'
+                                  : 'text-white/90 hover:text-white'
+                              }`}
+                              title={playingDishId === item.id ? 'Pause Music' : 'Play Music'}
+                            >
+                              <AudioBarsIcon
+                                isPlaying={playingDishId === item.id}
+                                isDarkText={isSosoCooked}
+                              />
+                              <span className="truncate max-w-[180px] sm:max-w-[210px]">
+                                {item.songTitle || 'Midnight Melody'}
+                              </span>
+                              {playingDishId === item.id ? (
+                                <Pause fill="currentColor" className="w-3 h-3 opacity-85 shrink-0" />
+                              ) : (
+                                <Play fill="currentColor" className="w-3 h-3 opacity-75 shrink-0" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Bottom: Note without Edit button */}
+                      <div className="relative z-10 w-full pt-3 text-left">
+                        <p
+                          className="text-xs sm:text-sm font-medium leading-relaxed whitespace-pre-line break-words max-h-36 overflow-y-auto scrollbar-thin w-full"
+                          style={{
+                            color: isSosoCooked ? '#111111' : '#ffffff',
+                          }}
+                        >
+                          {item.note || ''}
+                        </p>
                       </div>
                     </div>
-
-                    {/* Bottom: Note without Edit button */}
-                    <div className="w-full pt-3 text-left">
-                      <p
-                        className="text-xs sm:text-sm font-medium leading-relaxed whitespace-pre-line break-words max-h-36 overflow-y-auto scrollbar-thin w-full"
-                        style={{
-                          color: isSosoCooked ? '#111111' : '#ffffff',
-                        }}
-                      >
-                        {item.note || ''}
-                      </p>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           );

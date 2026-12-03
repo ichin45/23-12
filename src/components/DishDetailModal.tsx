@@ -7,7 +7,11 @@ interface DishDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   dish: DateVibeItem | null;
+  startInEditMode?: boolean;
   initialDate?: string;
+  isAuthenticated: boolean;
+  onRequireAuth: (onSuccess?: () => void) => void;
+  existingCuisines?: string[];
   onSave: (dish: DateVibeItem) => void;
   onDelete?: (id: string) => void;
   onNavigateToYear?: (dateStr?: string) => void;
@@ -18,7 +22,11 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
   isOpen,
   onClose,
   dish,
+  startInEditMode = false,
   initialDate,
+  isAuthenticated,
+  onRequireAuth,
+  existingCuisines = [],
   onSave,
   onDelete,
   onNavigateToYear,
@@ -40,6 +48,8 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
   const [igUrl, setIgUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [songTitle, setSongTitle] = useState('');
+  const [cuisine, setCuisine] = useState('');
+  const [isCuisineCover, setIsCuisineCover] = useState(false);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,9 +73,11 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
       setIgUrl(dish.igUrl || '');
       setYoutubeUrl(dish.youtubeUrl || '');
       setSongTitle(dish.songTitle || '');
-      setIsEditing(false);
+      setCuisine(dish.cuisine || '');
+      setIsCuisineCover(Boolean(dish.isCuisineCover));
+      setIsEditing(Boolean(startInEditMode && isAuthenticated));
 
-      if (isOpen && dish.youtubeUrl && dish.youtubeUrl.trim()) {
+      if (isOpen && !startInEditMode && dish.youtubeUrl && dish.youtubeUrl.trim()) {
         playInPageAudio(dish.id, dish.youtubeUrl, (activeId) => setPlayingAudioId(activeId));
       }
     } else {
@@ -84,9 +96,30 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
       setIgUrl('https://www.instagram.com');
       setYoutubeUrl('https://www.youtube.com');
       setSongTitle('Midnight Melody');
+      setCuisine('');
+      setIsCuisineCover(false);
       setIsEditing(true);
     }
-  }, [dish, initialDate, isOpen]);
+  }, [dish, initialDate, isOpen, startInEditMode, isAuthenticated]);
+
+  // If user signs out while modal is open in edit mode, return to view mode or close new dish modal
+  useEffect(() => {
+    if (!isAuthenticated && isEditing) {
+      if (dish) {
+        setIsEditing(false);
+      } else if (isOpen) {
+        onClose();
+      }
+    }
+  }, [isAuthenticated, isEditing, dish, isOpen, onClose]);
+
+  const requestEditMode = () => {
+    if (isAuthenticated) {
+      setIsEditing(true);
+    } else {
+      onRequireAuth(() => setIsEditing(true));
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -147,10 +180,39 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
 
   const handleSave = () => {
     const finalNumber = dishNumber.trim();
+    const syncedCity = (() => {
+      let cleanCity = cityName.trim() || 'Hsinchu';
+      let cleanCountry = 'Taiwan';
+      if (cleanCity.includes(',')) {
+        const parts = cleanCity.split(',').map((s) => s.trim());
+        cleanCity = parts[0];
+        cleanCountry = parts[1] || 'Taiwan';
+      } else if (cleanCity.toLowerCase() === 'tokyo' || cleanCity.toLowerCase() === 'kyoto') {
+        cleanCountry = 'Japan';
+      } else if (cleanCity.toLowerCase() === 'paris') {
+        cleanCountry = 'France';
+      } else if (cleanCity.toLowerCase() === 'barcelona' || cleanCity.toLowerCase() === 'madrid') {
+        cleanCountry = 'Spain';
+      } else if (dish?.city?.country) {
+        cleanCountry = dish.city.country;
+      }
+
+      return {
+        name: cleanCity,
+        country: cleanCountry,
+        location: cooked ? locationName.trim() : '',
+        coords: dish?.city?.coords || { x: 50, y: 50 },
+        period: dish?.city?.period || '2026.09 — 2026.11',
+      };
+    })();
+
     const updatedDish: DateVibeItem = {
       id: dish?.id || `dish-${Date.now()}`,
       dishNumber: finalNumber,
-      title: dish?.title || locationName || cityName || (finalNumber ? `Dish ${finalNumber}` : 'Midnight Pot'),
+      title:
+        syncedCity.location ||
+        syncedCity.name ||
+        (finalNumber ? `Dish ${finalNumber}` : 'Midnight Pot'),
       date,
       mood,
       lifeState,
@@ -159,37 +221,15 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
         hue: mood === 'happy' ? 38 : mood === 'soso' ? 145 : 220,
         text: mood === 'happy' ? 'Happy' : mood === 'soso' ? 'Soso' : 'Sad',
       },
-      city: (() => {
-        let cleanCity = cityName.trim() || 'Hsinchu';
-        let cleanCountry = 'Taiwan';
-        if (cleanCity.includes(',')) {
-          const parts = cleanCity.split(',').map((s) => s.trim());
-          cleanCity = parts[0];
-          cleanCountry = parts[1] || 'Taiwan';
-        } else if (cleanCity.toLowerCase() === 'tokyo' || cleanCity.toLowerCase() === 'kyoto') {
-          cleanCountry = 'Japan';
-        } else if (cleanCity.toLowerCase() === 'paris') {
-          cleanCountry = 'France';
-        } else if (cleanCity.toLowerCase() === 'barcelona' || cleanCity.toLowerCase() === 'madrid') {
-          cleanCountry = 'Spain';
-        } else if (dish?.city?.country) {
-          cleanCountry = dish.city.country;
-        }
-
-        return {
-          name: cleanCity,
-          country: cleanCountry,
-          location: cooked ? locationName.trim() : '',
-          coords: dish?.city?.coords || { x: 50, y: 50 },
-          period: dish?.city?.period || '2026.09 — 2026.11',
-        };
-      })(),
+      city: syncedCity,
       note: note.trim() || undefined,
       quote: quote.trim() || undefined,
       image: image.trim() || '',
       igUrl: igUrl.trim() || null,
       youtubeUrl: youtubeUrl.trim() || null,
       songTitle: songTitle.trim() || null,
+      cuisine: cuisine.trim() || undefined,
+      isCuisineCover: Boolean(cuisine.trim() && isCuisineCover),
     };
 
     onSave(updatedDish);
@@ -220,8 +260,8 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
             {!isEditing && dish && (
               <button
                 type="button"
-                onClick={() => setIsEditing(true)}
-                className="px-3 py-1 rounded-lg text-xs font-medium text-[#888888] hover:text-white border border-[#2a2a2a] hover:border-white transition-colors"
+                onClick={requestEditMode}
+                className="px-3 py-1 rounded-lg text-xs font-medium text-[#888888] hover:text-white border border-[#2a2a2a] hover:border-white transition-colors cursor-pointer"
               >
                 Edit
               </button>
@@ -254,8 +294,8 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                     <span className="text-xs font-mono">No Image Uploaded</span>
                     <button
                       type="button"
-                      onClick={() => setIsEditing(true)}
-                      className="text-xs text-white underline underline-offset-4 hover:text-[#f97316]"
+                      onClick={requestEditMode}
+                      className="text-xs text-white underline underline-offset-4 hover:text-[#f97316] cursor-pointer"
                     >
                       Click Edit to add your photo
                     </button>
@@ -263,7 +303,7 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                 )}
               </div>
 
-              {/* Status Tags: Mood, Life State, Cooked, and View IG Post on the same row */}
+              {/* Status Tags: Mood, Life State, Cooked, Cuisine, and View IG Post on the same row */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1a1a1a] border border-[#262626]">
@@ -289,6 +329,12 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                   <div className="px-2.5 py-1 rounded-lg bg-[#1a1a1a] border border-[#262626] text-[#aaaaaa]">
                     {dish.cooked !== false ? 'Cooked' : 'No Cook'}
                   </div>
+
+                  {dish.cuisine && dish.cuisine.trim() && (
+                    <div className="px-2.5 py-1 rounded-lg bg-[#1a1a1a] border border-[#262626] text-[#cccccc]">
+                      Cuisine: {dish.cuisine}
+                    </div>
+                  )}
                 </div>
 
                 {/* View IG Post on the exact same row */}
@@ -590,6 +636,47 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                 </div>
               </div>
 
+              {/* Row 4b: Cuisine (free-text input + representative Preset cover toggle) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div className="space-y-1">
+                  <label className="text-[11px] text-[#888888] block">Cuisine</label>
+                  <input
+                    type="text"
+                    list="dish-cuisine-suggestions"
+                    value={cuisine}
+                    onChange={(e) => setCuisine(e.target.value)}
+                    placeholder="Enter or select cuisine..."
+                    className="w-full px-3.5 py-2 rounded-lg bg-[#0a0a0a] border border-[#262626] text-xs text-white focus:outline-none focus:border-white"
+                  />
+                  <datalist id="dish-cuisine-suggestions">
+                    {existingCuisines.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <label
+                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-lg border text-xs transition-colors select-none ${
+                    cuisine.trim()
+                      ? isCuisineCover
+                        ? 'bg-[#1e1e1e] border-white text-white cursor-pointer'
+                        : 'bg-[#0a0a0a] border-[#262626] text-[#aaaaaa] hover:border-[#444444] cursor-pointer'
+                      : 'bg-[#0a0a0a] border-[#222222] text-[#555555] cursor-not-allowed'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(cuisine.trim() && isCuisineCover)}
+                    disabled={!cuisine.trim()}
+                    onChange={(e) => setIsCuisineCover(e.target.checked)}
+                    className="accent-white w-3.5 h-3.5 shrink-0"
+                  />
+                  <span className="leading-snug">
+                    Representative Figure
+                  </span>
+                </label>
+              </div>
+
               {/* Row 5: Something about... */}
               <div className="space-y-1">
                 <label className="text-[11px] text-[#888888]">Something about...</label>
@@ -602,9 +689,11 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                 />
               </div>
 
-              {/* Row 6: Dish Image */}
+              {/* Row 6: Dish Image (for Cook front & No Cook eating-out back photo) */}
               <div className="space-y-1">
-                <label className="text-[11px] text-[#888888]">Dish Image</label>
+                <label className="text-[11px] text-[#888888]">
+                  {cooked ? 'Dish Image' : 'Dish Image (No Cook Back Photo)'}
+                </label>
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#181818] border border-[#262626] hover:border-white text-xs text-white cursor-pointer transition-colors shrink-0">
                     <Upload className="w-3.5 h-3.5" />
@@ -693,8 +782,14 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsEditing(false)}
-                    className="px-4 py-2 rounded-lg bg-[#181818] text-xs text-[#888888] hover:text-white"
+                    onClick={() => {
+                      if (startInEditMode || !dish) {
+                        onClose();
+                      } else {
+                        setIsEditing(false);
+                      }
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#181818] text-xs text-[#888888] hover:text-white cursor-pointer"
                   >
                     Cancel
                   </button>

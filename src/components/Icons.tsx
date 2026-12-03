@@ -95,3 +95,24 @@ export const SolidHeartIcon: React.FC<{ className?: string; size?: number }> = (
     <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
   </svg>
 );
+
+// Solid Data Lab Icon (minimalist Erlenmeyer flask with hollow level cutout)
+export const SolidLabIcon: React.FC<{ className?: string; size?: number }> = ({
+  className = 'w-4 h-4',
+  size,
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="currentColor"
+    className={`shrink-0 ${className}`}
+    aria-hidden="true"
+  >
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M8.5 3h7a1 1 0 1 1 0 2h-.5v4.12l5.42 8.7A2.5 2.5 0 0 1 18.3 21.5H5.7a2.5 2.5 0 0 1-2.12-3.68L9 9.12V5h-.5a1 1 0 1 1 0-2zm2.5 2v4.68l-2.66 4.27h7.32L13 9.68V5h-2z"
+    />
+  </svg>
+);

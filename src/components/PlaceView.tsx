@@ -4,6 +4,7 @@ import { Compass, Instagram, X } from 'lucide-react';
 import { SolidPlacePinIcon } from './Icons';
 import { DateVibeItem, MoodType } from '../types';
 import { fadeAndStopAudio } from '../utils/audioPlayer';
+import { InteractiveMarqueeStrip } from './InteractiveMarqueeStrip';
 
 interface PlaceViewProps {
   dishes: DateVibeItem[];
@@ -543,14 +544,14 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
     });
   }, [selectedNode, selectedVariantKey]);
 
-  // Seamless track array for continuous right-to-left marquee auto-scrolling
+  // Single seamless track array (InteractiveMarqueeStrip duplicates for infinite loop)
   const marqueeTrackDishes = useMemo(() => {
     if (marqueeDishes.length === 0) return [];
     let items = [...marqueeDishes];
     while (items.length < 6) {
       items = [...items, ...marqueeDishes];
     }
-    return [...items, ...items];
+    return items;
   }, [marqueeDishes]);
 
   const checkIsMobilePortrait = () => {
@@ -1195,38 +1196,40 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
             <div className="w-full pt-4 border-t border-white/10 mt-6 animate-fadeIn">
               {marqueeDishes.length > 0 ? (
                 marqueeDishes.length >= 4 ? (
-                  /* Auto continuous right-to-left scroll marquee when count meets threshold */
-                  <div className="relative w-full overflow-hidden py-1">
-                    <div className="animate-marquee-rtl flex items-center gap-3.5">
-                      {marqueeTrackDishes.map((dish, idx) => (
-                        <div
-                          key={`${dish.id}-${idx}`}
-                          onClick={(e) => handleOpenInstagram(e, dish)}
-                          className="group/dish relative w-32 sm:w-36 h-44 sm:h-48 rounded-2xl overflow-hidden shrink-0 shadow-xl cursor-pointer bg-[#141416] transition-transform duration-300 hover:scale-105 select-none"
-                        >
-                          {/* Background Image or Fallback */}
-                          {dish.image ? (
-                            <img
-                              src={dish.image}
-                              alt={dish.title || 'Dish'}
-                              className="w-full h-full object-cover transition-transform duration-500 group-hover/dish:scale-110"
-                            />
-                          ) : (
-                            <div className="w-full h-full bg-[#18181c] flex items-center justify-center p-3 text-center" />
-                          )}
+                  /* Auto continuous right-to-left marquee with pause & manual scroll/drag */
+                  <InteractiveMarqueeStrip
+                    trackClassName="flex items-center gap-3.5 pr-3.5 shrink-0"
+                    className="py-1"
+                  >
+                    {marqueeTrackDishes.map((dish, idx) => (
+                      <div
+                        key={`${dish.id}-${idx}`}
+                        onClick={(e) => handleOpenInstagram(e, dish)}
+                        className="group/dish relative w-32 sm:w-36 h-44 sm:h-48 rounded-2xl overflow-hidden shrink-0 shadow-xl cursor-pointer bg-[#141416] transition-transform duration-300 hover:scale-105 select-none"
+                      >
+                        {/* Background Image or Fallback */}
+                        {dish.image ? (
+                          <img
+                            src={dish.image}
+                            alt={dish.title || 'Dish'}
+                            draggable={false}
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover/dish:scale-110"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-[#18181c] flex items-center justify-center p-3 text-center" />
+                        )}
 
-                          {/* Instagram Icon Badge at TOP-RIGHT */}
-                          <div
-                            className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/90 group-hover/dish:text-white group-hover/dish:bg-black/85 flex items-center justify-center shadow-lg transition-all"
-                            title="Open Instagram"
-                            onClick={(e) => handleOpenInstagram(e, dish)}
-                          >
-                            <Instagram className="w-3.5 h-3.5" />
-                          </div>
+                        {/* Instagram Icon Badge at TOP-RIGHT */}
+                        <div
+                          className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/90 group-hover/dish:text-white group-hover/dish:bg-black/85 flex items-center justify-center shadow-lg transition-all"
+                          title="Open Instagram"
+                          onClick={(e) => handleOpenInstagram(e, dish)}
+                        >
+                          <Instagram className="w-3.5 h-3.5" />
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
+                    ))}
+                  </InteractiveMarqueeStrip>
                 ) : (
                   /* Static clean row without auto-scroll when items are fewer than threshold */
                   <div className="relative w-full overflow-x-auto scrollbar-none py-1">
@@ -1331,34 +1334,36 @@ export const PlaceView: React.FC<PlaceViewProps> = ({
               <div className="w-full pt-4 border-t border-white/10 mt-5">
                 {marqueeDishes.length > 0 ? (
                   marqueeDishes.length >= 4 ? (
-                    <div className="relative w-full overflow-hidden py-1">
-                      <div className="animate-marquee-rtl flex items-center gap-3.5">
-                        {marqueeTrackDishes.map((dish, idx) => (
+                    <InteractiveMarqueeStrip
+                      trackClassName="flex items-center gap-3.5 pr-3.5 shrink-0"
+                      className="py-1"
+                    >
+                      {marqueeTrackDishes.map((dish, idx) => (
+                        <div
+                          key={`${dish.id}-${idx}`}
+                          onClick={(e) => handleOpenInstagram(e, dish)}
+                          className="group/dish relative w-32 h-44 rounded-2xl overflow-hidden shrink-0 shadow-xl cursor-pointer bg-[#141416] transition-transform duration-300 hover:scale-105 select-none"
+                        >
+                          {dish.image ? (
+                            <img
+                              src={dish.image}
+                              alt={dish.title || 'Dish'}
+                              draggable={false}
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover/dish:scale-110"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-[#18181c] flex items-center justify-center p-3 text-center" />
+                          )}
                           <div
-                            key={`${dish.id}-${idx}`}
+                            className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/90 group-hover/dish:text-white group-hover/dish:bg-black/85 flex items-center justify-center shadow-lg transition-all"
+                            title="Open Instagram"
                             onClick={(e) => handleOpenInstagram(e, dish)}
-                            className="group/dish relative w-32 h-44 rounded-2xl overflow-hidden shrink-0 shadow-xl cursor-pointer bg-[#141416] transition-transform duration-300 hover:scale-105 select-none"
                           >
-                            {dish.image ? (
-                              <img
-                                src={dish.image}
-                                alt={dish.title || 'Dish'}
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover/dish:scale-110"
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-[#18181c] flex items-center justify-center p-3 text-center" />
-                            )}
-                            <div
-                              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/90 group-hover/dish:text-white group-hover/dish:bg-black/85 flex items-center justify-center shadow-lg transition-all"
-                              title="Open Instagram"
-                              onClick={(e) => handleOpenInstagram(e, dish)}
-                            >
-                              <Instagram className="w-3.5 h-3.5" />
-                            </div>
+                            <Instagram className="w-3.5 h-3.5" />
                           </div>
-                        ))}
-                      </div>
-                    </div>
+                        </div>
+                      ))}
+                    </InteractiveMarqueeStrip>
                   ) : (
                     <div className="relative w-full overflow-x-auto scrollbar-none py-1">
                       <div className="flex items-center gap-3.5">

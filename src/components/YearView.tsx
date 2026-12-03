@@ -435,6 +435,17 @@ export const YearView: React.FC<YearViewProps> = ({
     </span>
   );
 
+  const getSyncedDishTitle = (dish: DateVibeItem) => {
+    const cookedLocation = dish.cooked !== false ? dish.city?.location?.trim() : '';
+    const livedCity = dish.city?.name?.trim();
+    return (
+      cookedLocation ||
+      livedCity ||
+      dish.title ||
+      (dish.dishNumber ? `Dish No. ${dish.dishNumber}` : 'Midnight Record')
+    );
+  };
+
   const renderDishDetailContent = (isBottomSheet = false) => {
     if (!selectedDish) return null;
     const dMood: MoodType = selectedDish.mood || 'happy';
@@ -444,6 +455,7 @@ export const YearView: React.FC<YearViewProps> = ({
     const moodTitle = MOOD_DESCRIPTIONS[dMood].title;
     const lifeTitle = LIFE_DESCRIPTIONS[dLife].title;
     const isAudioPlaying = playingDishId === selectedDish.id;
+    const syncedTitle = getSyncedDishTitle(selectedDish);
 
     return (
       <div className="space-y-5">
@@ -460,7 +472,7 @@ export const YearView: React.FC<YearViewProps> = ({
               )}
             </div>
             <h2 className="text-xl font-bold text-white tracking-tight leading-snug break-words">
-              {selectedDish.title || (selectedDish.dishNumber ? `Dish No. ${selectedDish.dishNumber}` : 'Midnight Record')}
+              {syncedTitle}
             </h2>
           </div>
 
@@ -1156,8 +1168,7 @@ export const YearView: React.FC<YearViewProps> = ({
               aria-modal="true"
               aria-label={
                 selectedDish
-                  ? selectedDish.title ||
-                    (selectedDish.dishNumber ? `Dish No. ${selectedDish.dishNumber}` : 'Midnight Record')
+                  ? getSyncedDishTitle(selectedDish)
                   : selectedCombo?.label || 'Filter Summary'
               }
               className={`relative z-10 w-full bg-[#111111] border-t border-x border-[#262626] rounded-t-3xl px-5 sm:px-6 pt-3 pb-7 max-h-[82vh] overflow-y-auto shadow-2xl animate-slide-up flex flex-col ${

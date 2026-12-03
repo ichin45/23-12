@@ -46,6 +46,37 @@ export interface DateVibeItem {
   songTitle?: string | null;
   beforeImage?: string | null;
   afterImage?: string | null;
+  // Data Lab Cuisine grouping & representative cover flag
+  cuisine?: string;
+  isCuisineCover?: boolean;
 }
 
-export type ViewMode = 'home' | 'year' | 'dish' | 'place' | 'about';
+export interface PlaceFilterParams {
+  brightness: number; // % (e.g. 100)
+  contrast: number; // % (e.g. 100)
+  saturation: number; // % (e.g. 100)
+  sepia: number; // % (e.g. 0)
+  hueRotate: number; // deg (e.g. 0)
+  grain: number; // % (0 - 100)
+}
+
+export interface CuisineColorPreset {
+  id: string;
+  cuisineName: string;
+  note?: string;
+  params: PlaceFilterParams;
+}
+
+export interface DishColorSwatch {
+  hex: string;
+  ratio: number; // relative weight or percentage
+  label?: string;
+}
+
+export interface DishTextilePalette {
+  dishId: string;
+  note?: string;
+  swatches: DishColorSwatch[]; // 4 - 6 manually assigned HEX colors
+}
+
+export type ViewMode = 'home' | 'year' | 'dish' | 'place' | 'lab' | 'about';
