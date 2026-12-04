@@ -79,4 +79,17 @@ export interface DishTextilePalette {
   swatches: DishColorSwatch[]; // 4 - 6 manually assigned HEX colors
 }
 
+export interface LabPersistedState {
+  cuisineParams?: Record<string, PlaceFilterParams>;
+  cuisineNotes?: Record<string, string>;
+  dishPalettes?: Record<string, DishColorSwatch[]>;
+  wovenDishIds?: string[];
+}
+
+export interface ExportedArchivePayload {
+  exportedAt?: string;
+  dishes: DateVibeItem[];
+  dataLab?: LabPersistedState;
+}
+
 export type ViewMode = 'home' | 'year' | 'dish' | 'place' | 'lab' | 'about';

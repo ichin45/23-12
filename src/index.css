@@ -291,6 +291,54 @@
   display: inline-block;
 }
 
+@keyframes pokemonCardReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(1400px) scale(0.42) translateY(28px) rotateY(-210deg);
+    filter: brightness(1.45) drop-shadow(0 0 36px rgba(255, 255, 255, 0.95));
+  }
+  58% {
+    opacity: 1;
+    transform: perspective(1400px) scale(1.06) translateY(-4px) rotateY(14deg);
+    filter: brightness(1.22) drop-shadow(0 0 28px rgba(255, 255, 255, 0.72));
+  }
+  80% {
+    transform: perspective(1400px) scale(0.985) translateY(0px) rotateY(-4deg);
+    filter: brightness(1.08) drop-shadow(0 0 18px rgba(255, 255, 255, 0.35));
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) scale(1) translateY(0px) rotateY(0deg);
+    filter: brightness(1) drop-shadow(0 20px 40px rgba(0, 0, 0, 0.65));
+  }
+}
+
+.animate-pokemon-reveal {
+  animation: pokemonCardReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-style: preserve-3d;
+}
+
+@keyframes holoSheenSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  25% {
+    opacity: 0.75;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(160%) skewX(-22deg);
+  }
+}
+
+.animate-holo-sheen {
+  animation: holoSheenSweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
 @keyframes slideUpSheet {
   0% {
     transform: translateY(28px);

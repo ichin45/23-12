@@ -13,6 +13,7 @@ import {
   CuisineColorPreset,
   DateVibeItem,
   DishColorSwatch,
+  LabPersistedState,
   PlaceFilterParams,
 } from '../types';
 import {
@@ -32,20 +33,13 @@ import FALLBACK_KITCHEN_IMAGE from '../assets/images/about_top_kitchen.png';
 
 interface DataLabViewProps {
   dishes: DateVibeItem[];
+  labState: LabPersistedState;
+  onUpdateLabState: (updater: (prev: LabPersistedState) => LabPersistedState) => void;
   isAuthenticated: boolean;
   onRequireAuth: (onSuccess?: () => void) => void;
 }
 
 type LabExperimentId = 'preset' | 'weaving';
-
-const LAB_STORAGE_KEY = '23_12_data_lab_overrides_v2';
-
-interface LabPersistedState {
-  cuisineParams?: Record<string, PlaceFilterParams>;
-  cuisineNotes?: Record<string, string>;
-  dishPalettes?: Record<string, DishColorSwatch[]>;
-  wovenDishIds?: string[];
-}
 
 const FILM_GRAIN_SVG_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
 
@@ -66,29 +60,6 @@ const FILTER_CONTROLS: Array<{
 ];
 
 const NEW_SWATCH_DEFAULTS = ['#B87333', '#6E7F68', '#C9B89A', '#4A4E59', '#9E4B3A', '#D6B15E'];
-
-function loadLabState(): LabPersistedState {
-  try {
-    const raw = localStorage.getItem(LAB_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        return parsed as LabPersistedState;
-      }
-    }
-  } catch {
-    // ignore corrupted cache
-  }
-  return {};
-}
-
-function saveLabState(next: LabPersistedState) {
-  try {
-    localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // ignore storage quota errors
-  }
-}
 
 function isValidHex(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value.trim());
@@ -438,25 +409,15 @@ const InlineCuisineDishesDrawer: React.FC<{
 
 export const DataLabView: React.FC<DataLabViewProps> = ({
   dishes,
+  labState,
+  onUpdateLabState,
   isAuthenticated,
   onRequireAuth,
 }) => {
   // Landing screen = null (4-column pure black/white block grid), clicking enters experiment
   const [activeExperiment, setActiveExperiment] = useState<LabExperimentId | null>(null);
 
-  // Persisted Data Lab state (survives browser refresh)
-  const [labState, setLabState] = useState<LabPersistedState>(loadLabState);
-
-  const updateLabState = useCallback(
-    (updater: (prev: LabPersistedState) => LabPersistedState) => {
-      setLabState((prev) => {
-        const next = updater(prev);
-        saveLabState(next);
-        return next;
-      });
-    },
-    []
-  );
+  const updateLabState = onUpdateLabState;
 
   // Responsive column count for Cuisine Preset adaptive rows (so inline drawer opens right beneath its row)
   const [presetCols, setPresetCols] = useState<number>(() => {
@@ -494,9 +455,26 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
     checkCompactWeavingLayout
   );
 
+  // Data Lab landing grid columns:
+  // Mobile portrait (< 640px): 2 blocks per row
+  // Tablet portrait (>= 640px && portrait): 3 blocks per row
+  // Landscape & Desktop: 4 blocks per row
+  const getLandingCols = (): 2 | 3 | 4 => {
+    if (typeof window === 'undefined') return 4;
+    const width = window.innerWidth;
+    const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+    if (width < 640) return 2;
+    if (isPortrait) return 3;
+    return 4;
+  };
+
+  const [landingCols, setLandingCols] = useState<2 | 3 | 4>(getLandingCols);
+
   useEffect(() => {
-    const updateWeavingLayout = () =>
+    const updateWeavingLayout = () => {
       setUseCompactWeavingLayout(checkCompactWeavingLayout());
+      setLandingCols(getLandingCols());
+    };
     updateWeavingLayout();
     const orientationMq = window.matchMedia('(orientation: portrait)');
     window.addEventListener('resize', updateWeavingLayout);
@@ -884,7 +862,7 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
   };
 
   const handleRemoveSwatch = (index: number) => {
-    if (!editingWeavingDish || editingDishSwatches.length <= 4) return;
+    if (!editingWeavingDish || editingDishSwatches.length <= 1) return;
     if (!isAuthenticated) {
       onRequireAuth();
       return;
@@ -959,12 +937,18 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
       </header>
 
       {/* ===================================================================== */}
-      {/* LANDING VIEW: Centered White Text on Pure Black 4-Column Blocks       */}
+      {/* LANDING VIEW: Centered White Text on Pure Black Responsive Blocks     */}
       {/* ===================================================================== */}
       {activeExperiment === null && (
         <section
           aria-label="Data Lab experiments"
-          className="pt-8 sm:pt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+          className={`pt-8 sm:pt-12 grid ${
+            landingCols === 2
+              ? 'grid-cols-2 gap-3.5'
+              : landingCols === 3
+                ? 'grid-cols-3 gap-4'
+                : 'grid-cols-4 gap-5'
+          }`}
         >
           <button
             type="button"
@@ -972,9 +956,9 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
               setActiveExperiment('preset');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="group aspect-square w-full rounded-2xl bg-black border border-white/15 hover:border-white p-6 flex items-center justify-center text-center transition-colors cursor-pointer"
+            className="group aspect-square w-full rounded-2xl bg-black border border-white/15 hover:border-white p-4 sm:p-6 flex items-center justify-center text-center transition-colors cursor-pointer"
           >
-            <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-base sm:text-xl lg:text-2xl font-semibold tracking-tight text-white">
               Cuisine Preset
             </h2>
           </button>
@@ -985,9 +969,9 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
               setActiveExperiment('weaving');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="group aspect-square w-full rounded-2xl bg-black border border-white/15 hover:border-white p-6 flex items-center justify-center text-center transition-colors cursor-pointer"
+            className="group aspect-square w-full rounded-2xl bg-black border border-white/15 hover:border-white p-4 sm:p-6 flex items-center justify-center text-center transition-colors cursor-pointer"
           >
-            <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-base sm:text-xl lg:text-2xl font-semibold tracking-tight text-white">
               Cuisine Weaving
             </h2>
           </button>
@@ -1477,7 +1461,7 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
 
                       <div className="flex-1 flex flex-col justify-between gap-1.5">
                         <div className="space-y-1">
-                          {/* Manual Swatch Rows (4-6 HEX + Ratios + Eyedropper) */}
+                          {/* Manual Swatch Rows (1-6 HEX + Ratios + Eyedropper) */}
                           <div className="space-y-1">
                             {editingNormalizedSwatches.map((swatch, idx) => {
                               const isHighlighted = hoveredSwatchIdx === idx;
@@ -1582,10 +1566,10 @@ export const DataLabView: React.FC<DataLabViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveSwatch(idx)}
-                                    disabled={editingDishSwatches.length <= 4}
+                                    disabled={editingDishSwatches.length <= 1}
                                     aria-label={`Remove color ${idx + 1}`}
                                     className={`p-1 transition-colors shrink-0 ${
-                                      editingDishSwatches.length > 4
+                                      editingDishSwatches.length > 1
                                         ? 'text-[#666666] hover:text-white cursor-pointer'
                                         : 'text-[#2b2b2b] cursor-default'
                                     }`}

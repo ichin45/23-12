@@ -1,11 +1,37 @@
-import { DateVibeItem } from '../types';
-import { INITIAL_DISHES } from '../data/seedData';
+import { DateVibeItem, LabPersistedState } from '../types';
+import { INITIAL_DATA_LAB, INITIAL_DISHES, SEED_EXPORTED_AT } from '../data/seedData';
 
 const LOCAL_STORAGE_KEY = '23_12_midnight_pot_dishes';
+const LAB_STORAGE_KEY = '23_12_data_lab_overrides_v2';
+const SEED_VERSION_KEY = '23_12_seed_exported_at';
 const DB_NAME = '23_12_MidnightPot_DB';
 const DB_VERSION = 1;
 const STORE_NAME = 'dishes_store';
 const RECORD_KEY = 'saved_dishes_list';
+
+function isSeedNewerThanLocal(): boolean {
+  if (!SEED_EXPORTED_AT) return false;
+  try {
+    const applied = localStorage.getItem(SEED_VERSION_KEY);
+    if (!applied) return true;
+    const seedMs = Date.parse(SEED_EXPORTED_AT);
+    const appliedMs = Date.parse(applied);
+    if (!Number.isNaN(seedMs) && !Number.isNaN(appliedMs)) {
+      return seedMs > appliedMs;
+    }
+    return SEED_EXPORTED_AT !== applied;
+  } catch {
+    return false;
+  }
+}
+
+export function markSeedExportedAt(exportedAt: string) {
+  try {
+    localStorage.setItem(SEED_VERSION_KEY, exportedAt);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // Open or initialize IndexedDB
 function openDB(): Promise<IDBDatabase> {
@@ -46,6 +72,9 @@ export function sanitizeDishes(raw: DateVibeItem[]): DateVibeItem[] {
 
 // Synchronously get initial dishes on component mount from localStorage, fallback to INITIAL_DISHES
 export function getInitialDishes(): DateVibeItem[] {
+  if (isSeedNewerThanLocal()) {
+    return INITIAL_DISHES;
+  }
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
@@ -62,6 +91,15 @@ export function getInitialDishes(): DateVibeItem[] {
 
 // Asynchronously load from IndexedDB (unlimited quota storage)
 export async function loadDishesFromStorage(): Promise<DateVibeItem[]> {
+  if (isSeedNewerThanLocal() && SEED_EXPORTED_AT) {
+    await persistDishes(INITIAL_DISHES);
+    if (INITIAL_DATA_LAB) {
+      persistLabState(INITIAL_DATA_LAB);
+    }
+    markSeedExportedAt(SEED_EXPORTED_AT);
+    return INITIAL_DISHES;
+  }
+
   try {
     const db = await openDB();
     const transaction = db.transaction(STORE_NAME, 'readonly');
@@ -112,5 +150,31 @@ export async function persistDishes(dishesToSave: DateVibeItem[]): Promise<void>
     } catch {
       // ignore
     }
+  }
+}
+
+export function loadLabState(): LabPersistedState {
+  if (isSeedNewerThanLocal() && INITIAL_DATA_LAB) {
+    return INITIAL_DATA_LAB;
+  }
+  try {
+    const raw = localStorage.getItem(LAB_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed as LabPersistedState;
+      }
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return INITIAL_DATA_LAB || {};
+}
+
+export function persistLabState(next: LabPersistedState): void {
+  try {
+    localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
   }
 }

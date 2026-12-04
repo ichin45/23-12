@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause } from 'lucide-react';
 import { DateVibeItem, MoodType } from '../types';
 
@@ -20,6 +20,10 @@ export const DishView: React.FC<DishViewProps> = ({
   const [filterType, setFilterType] = useState<string>('all'); // 'all', 'cook', 'nocook'
   const [flippedIds, setFlippedIds] = useState<Set<string>>(new Set());
   const [playingDishId, setPlayingDishId] = useState<string | null>(null);
+  const [revealedDishId, setRevealedDishId] = useState<string | null>(null);
+  const [isRevealFlipped, setIsRevealFlipped] = useState<boolean>(false);
+  const autoJumpTimerRef = useRef<number | null>(null);
+  const ignoreHoverUntilRef = useRef<number>(0);
 
   useEffect(() => {
     const unsub = subscribeAudioState((id) => setPlayingDishId(id));
@@ -75,24 +79,87 @@ export const DishView: React.FC<DishViewProps> = ({
     }
   };
 
-  const handleFilterChange = (nextFilter: string) => {
+  const clearAutoJumpTimer = () => {
+    if (autoJumpTimerRef.current !== null) {
+      window.clearTimeout(autoJumpTimerRef.current);
+      autoJumpTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearAutoJumpTimer();
+    };
+  }, []);
+
+  const revealedDish = React.useMemo(
+    () => (revealedDishId ? dishes.find((d) => d.id === revealedDishId) || null : null),
+    [dishes, revealedDishId]
+  );
+
+  const completeRevealToTab = (dish: DateVibeItem) => {
+    clearAutoJumpTimer();
+    const isCooked = dish.cooked !== false;
+    const targetFilter = isCooked ? 'cook' : 'nocook';
+
+    ignoreHoverUntilRef.current = Date.now() + 450;
+    setRevealedDishId(null);
+    setIsRevealFlipped(false);
+    setFilterType(targetFilter);
+    setFlippedIds(isCooked ? new Set() : new Set([dish.id]));
+
+    window.setTimeout(() => {
+      const targetEl = document.querySelector(`[data-dish-id="${dish.id}"]`);
+      if (targetEl instanceof HTMLElement) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 60);
+  };
+
+  const handleCancelReveal = () => {
+    clearAutoJumpTimer();
     if (playingDishId) fadeAndStopAudio(400);
+    setRevealedDishId(null);
+    setIsRevealFlipped(false);
+  };
+
+  useEffect(() => {
+    if (!revealedDishId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancelReveal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [revealedDishId, playingDishId]);
+
+  const handleFilterChange = (nextFilter: string) => {
+    clearAutoJumpTimer();
+    if (playingDishId) fadeAndStopAudio(400);
+    setRevealedDishId(null);
+    setIsRevealFlipped(false);
     setFlippedIds(new Set());
     setFilterType(nextFilter);
   };
 
-  const handleJumpToFilter = (targetFilter: 'cook' | 'nocook', dishId: string) => {
-    if (playingDishId) fadeAndStopAudio(400);
-    setFlippedIds(new Set());
-    setFilterType(targetFilter);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = document.querySelector(`[data-dish-id="${dishId}"]`);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      });
-    });
+  const handleOpenCardReveal = (dish: DateVibeItem) => {
+    clearAutoJumpTimer();
+    const isCooked = dish.cooked !== false;
+    // Cook dishes reveal their front dish photo;
+    // No Cook dishes spin straight to their mood-framed back card.
+    const initialFlipped = !isCooked;
+    setRevealedDishId(dish.id);
+    setIsRevealFlipped(initialFlipped);
+
+    if (initialFlipped && dish.youtubeUrl && dish.youtubeUrl.trim()) {
+      playInPageAudio(dish.id, dish.youtubeUrl, (activeId) => setPlayingDishId(activeId));
+    } else if (playingDishId && playingDishId !== dish.id) {
+      fadeAndStopAudio(400);
+    }
+
+    // Automatically enter Cook or No Cook tab once the reveal & holo sweep finish
+    autoJumpTimerRef.current = window.setTimeout(() => {
+      completeRevealToTab(dish);
+    }, 1450);
   };
 
   // Dynamic Audio Bars Equalizer Icon
@@ -186,13 +253,13 @@ export const DishView: React.FC<DishViewProps> = ({
               key={item.id}
               data-dish-id={item.id}
               onMouseEnter={() => {
-                if (!isAllView) {
+                if (!isAllView && Date.now() >= ignoreHoverUntilRef.current) {
                   toggleFlip(item.id);
                 }
               }}
               onClick={() => {
                 if (isAllView) {
-                  handleJumpToFilter(isCooked ? 'cook' : 'nocook', item.id);
+                  handleOpenCardReveal(item);
                 } else {
                   toggleFlip(item.id);
                 }
@@ -335,6 +402,181 @@ export const DishView: React.FC<DishViewProps> = ({
         })}
 
       </section>
+
+      {/* Centered Card-Pack Reveal Overlay (All View Click — prevents accidental hover/touch flipping of neighboring cards) */}
+      {revealedDish && (() => {
+        const rIsCooked = revealedDish.cooked !== false;
+        const rMoodColor = getMoodColor(revealedDish.mood);
+        const rIsSosoCooked = rIsCooked && revealedDish.mood === 'soso';
+        const rHasNoCookBackPhoto =
+          !rIsCooked && Boolean(revealedDish.image && revealedDish.image.trim());
+
+        return (
+          <div
+            onClick={() => completeRevealToTab(revealedDish)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/85 backdrop-blur-md animate-fadeIn cursor-pointer"
+          >
+            {/* Centered Reveal Stage (auto-transitions to Cook / No Cook; click anywhere to enter immediately) */}
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                completeRevealToTab(revealedDish);
+              }}
+              className="relative w-[255px] sm:w-[300px] aspect-[3/4] cursor-pointer select-none"
+              style={{ perspective: '1400px' }}
+            >
+              {/* Subtle radial pack-open spotlight aura behind card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-8 rounded-full blur-3xl opacity-35"
+                style={{
+                  background: `radial-gradient(circle, ${rMoodColor} 0%, transparent 70%)`,
+                }}
+              />
+
+              {/* Entrance Pack-Spin Wrapper */}
+              <div key={revealedDish.id} className="w-full h-full animate-pokemon-reveal">
+                {/* Interactive 3D Flip Card */}
+                <div
+                  className="w-full h-full relative transition-transform duration-500 rounded-2xl"
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    transform: isRevealFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                  }}
+                >
+                  {/* FRONT FACE */}
+                  <div
+                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden flex items-center justify-center ${
+                      !rIsCooked
+                        ? 'bg-transparent border-0 shadow-none'
+                        : 'bg-[#141414] border border-white/25 shadow-2xl'
+                    }`}
+                    style={{
+                      backfaceVisibility: 'hidden',
+                      WebkitBackfaceVisibility: 'hidden',
+                    }}
+                  >
+                    {!rIsCooked ? (
+                      <img
+                        src={EMPTY_PLATE_IMAGE}
+                        alt="Empty dish plate"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-auto object-contain"
+                      />
+                    ) : revealedDish.image ? (
+                      <img
+                        src={revealedDish.image}
+                        alt={revealedDish.title || 'Dish'}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-[#161618]" />
+                    )}
+
+                    {/* Holographic light sweep flare */}
+                    {rIsCooked && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-holo-sheen"
+                      />
+                    )}
+                  </div>
+
+                  {/* BACK FACE */}
+                  <div
+                    className="absolute inset-0 w-full h-full rounded-2xl overflow-hidden p-6 sm:p-7 flex flex-col justify-between text-left shadow-2xl select-none"
+                    style={{
+                      backfaceVisibility: 'hidden',
+                      WebkitBackfaceVisibility: 'hidden',
+                      transform: 'rotateY(180deg)',
+                      backgroundColor: rIsCooked ? rMoodColor : '#121212',
+                      border: rIsCooked ? 'none' : `3px solid ${rMoodColor}`,
+                      color: rIsSosoCooked ? '#111111' : '#ffffff',
+                    }}
+                  >
+                    {rHasNoCookBackPhoto && (
+                      <>
+                        <img
+                          src={revealedDish.image}
+                          alt={revealedDish.title || 'Outside meal'}
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/80 pointer-events-none"
+                        />
+                      </>
+                    )}
+
+                    {/* Holographic light sweep flare on No Cook reveal */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-holo-sheen z-20"
+                    />
+
+                    {/* Top: No. + Date + Music */}
+                    <div className="relative z-10 flex flex-col items-start text-left w-full space-y-1.5">
+                      {Boolean(revealedDish.dishNumber) && (
+                        <span className="font-sans text-4xl sm:text-5xl font-black tracking-tighter leading-none select-none">
+                          No. {revealedDish.dishNumber}
+                        </span>
+                      )}
+
+                      <div className="flex flex-col items-start text-left space-y-1 pt-0.5">
+                        <span className="font-sans text-xs sm:text-sm opacity-85 font-medium leading-none">
+                          {revealedDish.date}
+                        </span>
+
+                        {Boolean(revealedDish.youtubeUrl && revealedDish.youtubeUrl.trim()) && (
+                          <button
+                            type="button"
+                            onClick={(e) =>
+                              handleAudioToggleClick(e, revealedDish.id, revealedDish.youtubeUrl)
+                            }
+                            className={`inline-flex items-center justify-start gap-2 text-xs pt-0.5 font-semibold transition-all cursor-pointer max-w-full ${
+                              rIsSosoCooked
+                                ? 'text-black/90 hover:text-black'
+                                : 'text-white/90 hover:text-white'
+                            }`}
+                            title={playingDishId === revealedDish.id ? 'Pause Music' : 'Play Music'}
+                          >
+                            <AudioBarsIcon
+                              isPlaying={playingDishId === revealedDish.id}
+                              isDarkText={rIsSosoCooked}
+                            />
+                            <span className="truncate max-w-[180px] sm:max-w-[210px]">
+                              {revealedDish.songTitle || 'Midnight Melody'}
+                            </span>
+                            {playingDishId === revealedDish.id ? (
+                              <Pause fill="currentColor" className="w-3 h-3 opacity-85 shrink-0" />
+                            ) : (
+                              <Play fill="currentColor" className="w-3 h-3 opacity-75 shrink-0" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Bottom: Note */}
+                    <div className="relative z-10 w-full pt-3 text-left">
+                      <p
+                        className="text-xs sm:text-sm font-medium leading-relaxed whitespace-pre-line break-words max-h-36 overflow-y-auto scrollbar-thin w-full"
+                        style={{
+                          color: rIsSosoCooked ? '#111111' : '#ffffff',
+                        }}
+                      >
+                        {revealedDish.note || ''}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

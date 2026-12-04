@@ -6,6 +6,7 @@ import realityImg from '../assets/images/about_01_reality.png';
 import memoriesImg from '../assets/images/about_02_memories.png';
 import continuityImg from '../assets/images/about_03_continuity.png';
 import bottomStoveImg from '../assets/images/about_bottom_stove.png';
+import logo2312Img from '../assets/images/logo_2312.jpg';
 
 interface AboutSection {
   id: string;
@@ -94,7 +95,7 @@ const ABOUT_SECTIONS: AboutSection[] = [
   {
     id: 'interested-in-me',
     title: '→ Interested in ME?!',
-    image: '/assets/aistudio/2312_83351ffb.jpg',
+    image: logo2312Img,
     alt: 'Minimalist graphic typography showing 23 and 12 on a black background',
     paragraphs: [],
     hasLinks: true,

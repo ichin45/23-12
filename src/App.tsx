@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Download, Upload, Lock, LogOut, Menu, X } from 'lucide-react';
-import { DateVibeItem, ViewMode } from './types';
+import { DateVibeItem, LabPersistedState, ViewMode } from './types';
 import { CustomCursor } from './components/CustomCursor';
 import { HomeView } from './components/HomeView';
 import { YearView } from './components/YearView';
@@ -21,7 +21,10 @@ import {
 import {
   getInitialDishes,
   loadDishesFromStorage,
+  loadLabState,
+  markSeedExportedAt,
   persistDishes,
+  persistLabState,
   sanitizeDishes,
 } from './utils/storage';
 import { getDishNumberByDate } from './utils/dishNumber';
@@ -29,6 +32,7 @@ import {
   normalizeCuisineKey,
   resolveDishCuisine,
 } from './data/dataLabConfig';
+import logo2312Img from './assets/images/logo_2312.jpg';
 
 export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('home');
@@ -63,15 +67,28 @@ export default function App() {
     pendingAuthCallbackRef.current = null;
   };
 
-  // Dishes state initialized synchronously from local storage / seed
+  // Dishes & Data Lab state initialized synchronously from local storage / seed
   const [dishes, setDishes] = useState<DateVibeItem[]>(getInitialDishes);
+  const [labState, setLabState] = useState<LabPersistedState>(loadLabState);
 
-  // Load from unlimited-quota IndexedDB on startup
+  const handleUpdateLabState = useCallback(
+    (updater: (prev: LabPersistedState) => LabPersistedState) => {
+      setLabState((prev) => {
+        const next = updater(prev);
+        persistLabState(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  // Load from unlimited-quota IndexedDB on startup & adopt newer seed updates
   useEffect(() => {
     loadDishesFromStorage().then((loaded) => {
       if (loaded && loaded.length > 0) {
         setDishes(loaded);
       }
+      setLabState(loadLabState());
     });
   }, []);
 
@@ -158,7 +175,19 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleExportJson = () => {
-    const payload = JSON.stringify(dishes, null, 2);
+    if (!isAuthenticated) {
+      requestAuth();
+      return;
+    }
+    const exportedAt = new Date().toISOString();
+    const archive = {
+      exportedAt,
+      dishes,
+      dataLab: labState,
+    };
+    markSeedExportedAt(exportedAt);
+
+    const payload = JSON.stringify(archive, null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -189,26 +218,58 @@ export default function App() {
 
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed)) {
+      const parsed: unknown = JSON.parse(text);
+      const parsedObj =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      const rawDishes: unknown[] | null = Array.isArray(parsed)
+        ? parsed
+        : parsedObj && Array.isArray(parsedObj.dishes)
+          ? parsedObj.dishes
+          : null;
+
+      if (!rawDishes) {
         setJsonActionLabel('error');
         setTimeout(() => setJsonActionLabel(null), 2000);
         return;
       }
 
       const normalized = sanitizeDishes(
-        parsed
+        rawDishes
           .filter(
-            (item): item is DateVibeItem =>
-              Boolean(item && typeof item.id === 'string' && typeof item.date === 'string')
+            (item: unknown): item is DateVibeItem =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  typeof (item as DateVibeItem).id === 'string' &&
+                  typeof (item as DateVibeItem).date === 'string'
+              )
           )
-          .map((item) => ({
+          .map((item: DateVibeItem) => ({
             ...item,
             dishNumber: item.dishNumber ? String(item.dishNumber) : getDishNumberByDate(item.date),
           }))
       );
 
       saveDishes(normalized);
+
+      if (parsedObj && parsedObj.dataLab && typeof parsedObj.dataLab === 'object') {
+        const rawLab = parsedObj.dataLab as LabPersistedState;
+        const importedLab: LabPersistedState = {
+          cuisineParams: rawLab.cuisineParams || {},
+          cuisineNotes: rawLab.cuisineNotes || {},
+          dishPalettes: rawLab.dishPalettes || {},
+          wovenDishIds: Array.isArray(rawLab.wovenDishIds) ? rawLab.wovenDishIds : [],
+        };
+        setLabState(importedLab);
+        persistLabState(importedLab);
+      }
+
+      if (parsedObj && typeof parsedObj.exportedAt === 'string' && parsedObj.exportedAt) {
+        markSeedExportedAt(parsedObj.exportedAt);
+      }
+
       setJsonActionLabel('imported');
       setTimeout(() => setJsonActionLabel(null), 1800);
     } catch {
@@ -332,7 +393,7 @@ export default function App() {
           >
             <span className="relative block w-[66px] h-[34px] sm:w-[72px] sm:h-[36px] overflow-hidden mix-blend-lighten transition-opacity duration-200 group-hover:opacity-75">
               <img
-                src="/assets/aistudio/2312_83351ffb.jpg"
+                src={logo2312Img}
                 alt="23:12"
                 className="absolute max-w-none w-[84px] h-[84px] -left-[15px] -top-[6px] sm:w-[92px] sm:h-[92px] sm:-left-[16px] sm:-top-[6px] block"
               />
@@ -436,23 +497,33 @@ export default function App() {
                 </button>
               </nav>
 
-              {/* Right: Export / Import / Editor Sign In */}
+              {/* Right: Export / Import (disabled until signed in) / Editor Sign In */}
               <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
                 <button
                   type="button"
+                  disabled={!isAuthenticated}
                   onClick={handleExportJson}
-                  title={jsonActionLabel === 'exported' ? 'Exported dishes.json' : 'Export dishes.json'}
+                  title={
+                    !isAuthenticated
+                      ? 'Sign in to export dishes.json'
+                      : jsonActionLabel === 'exported'
+                        ? 'Exported dishes.json'
+                        : 'Export dishes.json'
+                  }
                   aria-label="Export JSON"
-                  className={`inline-flex items-center justify-center p-1 bg-transparent border-0 transition-colors cursor-pointer ${
-                    jsonActionLabel === 'exported'
-                      ? 'text-[#ffffff]'
-                      : 'text-[#888888] hover:text-[#ffffff]'
+                  className={`inline-flex items-center justify-center p-1 bg-transparent border-0 transition-colors ${
+                    !isAuthenticated
+                      ? 'text-[#3f3f46] cursor-not-allowed'
+                      : jsonActionLabel === 'exported'
+                        ? 'text-[#ffffff] cursor-pointer'
+                        : 'text-[#888888] hover:text-[#ffffff] cursor-pointer'
                   }`}
                 >
                   <Download className="w-5 h-5" />
                 </button>
                 <button
                   type="button"
+                  disabled={!isAuthenticated}
                   onClick={handleImportClick}
                   title={
                     !isAuthenticated
@@ -464,12 +535,14 @@ export default function App() {
                           : 'Import dishes.json'
                   }
                   aria-label="Import JSON"
-                  className={`inline-flex items-center justify-center p-1 bg-transparent border-0 transition-colors cursor-pointer ${
-                    jsonActionLabel === 'error'
-                      ? 'text-red-400'
-                      : jsonActionLabel === 'imported'
-                        ? 'text-[#ffffff]'
-                        : 'text-[#888888] hover:text-[#ffffff]'
+                  className={`inline-flex items-center justify-center p-1 bg-transparent border-0 transition-colors ${
+                    !isAuthenticated
+                      ? 'text-[#3f3f46] cursor-not-allowed'
+                      : jsonActionLabel === 'error'
+                        ? 'text-red-400 cursor-pointer'
+                        : jsonActionLabel === 'imported'
+                          ? 'text-[#ffffff] cursor-pointer'
+                          : 'text-[#888888] hover:text-[#ffffff] cursor-pointer'
                   }`}
                 >
                   <Upload className="w-5 h-5" />
@@ -525,7 +598,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile & Portrait Tablet Hamburger Menu Drawer */}
+      {/* Mobile & Portrait Tablet Horizontal Hamburger Menu Strip (Icons only, no text) */}
       {useHamburgerHeader && mobileMenuOpen && (
         <>
           <div
@@ -536,9 +609,9 @@ export default function App() {
           <div
             role="menu"
             aria-label="Site navigation"
-            className="fixed top-14 right-4 sm:right-6 z-50 mt-2 w-56 rounded-2xl bg-[#101012]/98 backdrop-blur-md border border-white/15 shadow-2xl p-2 animate-slide-down"
+            className="fixed top-14 right-4 sm:right-6 z-50 mt-2 rounded-2xl bg-[#101012]/98 backdrop-blur-md border border-white/15 shadow-2xl px-2 py-1.5 animate-slide-down flex flex-row items-center gap-0.5 sm:gap-1 max-w-[calc(100vw-2rem)] overflow-x-auto no-scrollbar"
           >
-            <div className="space-y-0.5">
+            <div className="flex flex-row items-center gap-0.5 sm:gap-1 shrink-0">
               <button
                 type="button"
                 role="menuitem"
@@ -547,14 +620,15 @@ export default function App() {
                   setMobileMenuOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title="Dish"
+                aria-label="Dish"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   viewMode === 'dish'
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    ? 'bg-white/10 text-white'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
-                <SolidPaellaDishIcon className="w-4 h-4 shrink-0" />
-                <span>Dish</span>
+                <SolidPaellaDishIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
@@ -566,14 +640,15 @@ export default function App() {
                   setMobileMenuOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title="Place"
+                aria-label="Place"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   viewMode === 'place'
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    ? 'bg-white/10 text-white'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
-                <SolidPlacePinIcon className="w-4 h-4 shrink-0" />
-                <span>Place</span>
+                <SolidPlacePinIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
@@ -584,14 +659,15 @@ export default function App() {
                   setMobileMenuOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title="Year"
+                aria-label="Year"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   viewMode === 'year'
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    ? 'bg-white/10 text-white'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
-                <SolidCalendarIcon className="w-4 h-4 shrink-0" />
-                <span>Year</span>
+                <SolidCalendarIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
@@ -602,14 +678,15 @@ export default function App() {
                   setMobileMenuOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title="Data Lab"
+                aria-label="Data Lab"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   viewMode === 'lab'
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    ? 'bg-white/10 text-white'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
-                <SolidLabIcon className="w-4 h-4 shrink-0" />
-                <span>Data Lab</span>
+                <SolidLabIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
@@ -620,50 +697,77 @@ export default function App() {
                   setMobileMenuOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title="About"
+                aria-label="About"
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   viewMode === 'about'
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    ? 'bg-white/10 text-white'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
-                <SolidHeartIcon className="w-4 h-4 shrink-0" />
-                <span>About</span>
+                <SolidHeartIcon className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
             </div>
 
-            <div className="my-1.5 border-t border-white/10" />
+            <div className="h-5 w-px bg-white/15 mx-1 shrink-0" />
 
-            <div className="space-y-0.5">
+            <div className="flex flex-row items-center gap-0.5 sm:gap-1 shrink-0">
               <button
                 type="button"
                 role="menuitem"
+                disabled={!isAuthenticated}
                 onClick={() => {
                   handleExportJson();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-[#999999] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                title={
+                  !isAuthenticated
+                    ? 'Sign in to export dishes.json'
+                    : jsonActionLabel === 'exported'
+                      ? 'Exported dishes.json'
+                      : 'Export dishes.json'
+                }
+                aria-label="Export JSON"
+                className={`p-2 rounded-xl transition-colors ${
+                  !isAuthenticated
+                    ? 'text-[#3f3f46] cursor-not-allowed'
+                    : jsonActionLabel === 'exported'
+                      ? 'text-white cursor-pointer'
+                      : 'text-[#888888] hover:text-white hover:bg-white/5 cursor-pointer'
+                }`}
               >
-                <Download className="w-4 h-4 shrink-0" />
-                <span>{jsonActionLabel === 'exported' ? 'Exported JSON' : 'Export JSON'}</span>
+                <Download className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
                 type="button"
                 role="menuitem"
+                disabled={!isAuthenticated}
                 onClick={() => {
                   setMobileMenuOpen(false);
                   handleImportClick();
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-[#999999] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                <Upload className="w-4 h-4 shrink-0" />
-                <span>
-                  {jsonActionLabel === 'imported'
-                    ? 'Imported JSON'
+                title={
+                  !isAuthenticated
+                    ? 'Sign in to import dishes.json'
+                    : jsonActionLabel === 'imported'
+                      ? 'Imported dishes.json'
+                      : jsonActionLabel === 'error'
+                        ? 'Invalid JSON file'
+                        : 'Import dishes.json'
+                }
+                aria-label="Import JSON"
+                className={`p-2 rounded-xl transition-colors ${
+                  !isAuthenticated
+                    ? 'text-[#3f3f46] cursor-not-allowed'
                     : jsonActionLabel === 'error'
-                      ? 'Invalid JSON'
-                      : 'Import JSON'}
-                </span>
+                      ? 'text-red-400 cursor-pointer'
+                      : jsonActionLabel === 'imported'
+                        ? 'text-white cursor-pointer'
+                        : 'text-[#888888] hover:text-white hover:bg-white/5 cursor-pointer'
+                }`}
+              >
+                <Upload className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
               </button>
 
               <button
@@ -677,22 +781,22 @@ export default function App() {
                     requestAuth();
                   }
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                title={
+                  isAuthenticated
+                    ? `Signed in as ${authUser} · Click to sign out`
+                    : 'Sign in to edit'
+                }
+                aria-label={isAuthenticated ? 'Sign out' : 'Sign in to edit'}
+                className={`p-2 rounded-xl transition-colors cursor-pointer ${
                   isAuthenticated
                     ? 'text-white hover:bg-white/5'
-                    : 'text-[#999999] hover:text-white hover:bg-white/5'
+                    : 'text-[#888888] hover:text-white hover:bg-white/5'
                 }`}
               >
                 {isAuthenticated ? (
-                  <>
-                    <LogOut className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Sign out ({authUser})</span>
-                  </>
+                  <LogOut className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
                 ) : (
-                  <>
-                    <Lock className="w-4 h-4 shrink-0" />
-                    <span>Sign in to edit</span>
-                  </>
+                  <Lock className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
                 )}
               </button>
             </div>
@@ -736,6 +840,8 @@ export default function App() {
         {viewMode === 'lab' && (
           <DataLabView
             dishes={dishes}
+            labState={labState}
+            onUpdateLabState={handleUpdateLabState}
             isAuthenticated={isAuthenticated}
             onRequireAuth={requestAuth}
           />
